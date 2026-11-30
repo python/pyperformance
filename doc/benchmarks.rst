@@ -169,6 +169,17 @@ See `pyaes <https://github.com/ricmoo/pyaes>`_: A pure-Python implementation of
 the AES block cipher algorithm and the common modes of operation (CBC, CFB,
 CTR, ECB and OFB).
 
+decimal_factorial
+-----------------
+
+Compute factorial exactly, using the Python `decimal` module arithmetic.
+
+decimal_pi
+----------
+
+Compute ``pi`` using the `decimal` module with several settings for
+a precision.
+
 deepcopy
 --------
 
