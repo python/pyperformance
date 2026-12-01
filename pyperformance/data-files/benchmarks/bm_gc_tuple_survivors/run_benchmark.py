@@ -66,9 +66,6 @@ def benchmark_collection(loops, entries, width):
 
 if __name__ == "__main__":
     runner = pyperf.Runner()
-    runner.metadata["description"] = "Collection of fresh retained tuples containing only None"
+    runner.metadata["description"] = "Collection of retained tuples containing 16 None items"
     runner.metadata["gc_tuple_entries"] = ENTRIES
-    runner.metadata["gc_tuple_width"] = WIDTH
-    runner.metadata["gc_tuple_items"] = "none"
-    runner.metadata["gc_requested_generation"] = 0
     runner.bench_time_func("gc_tuple_survivors", benchmark_collection, ENTRIES, WIDTH)

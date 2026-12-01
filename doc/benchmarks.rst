@@ -118,9 +118,10 @@ collector will need to break to free memory.
 
 ``btree_gc_only_frozen`` freezes the startup heap before creating a tree with
 100,000 records. An ordinary holder references a frozen anchor during the
-measured full collection. Construction, freezing, and unfreezing are outside
-timing. This CPython-only variant requires an empty permanent generation at
-startup.
+measured full collection. Workers unfreeze any startup objects before this
+setup; in-process runs require an empty permanent generation. Preparation,
+construction, freezing, and unfreezing are outside timing. This variant runs
+only on CPython.
 
 
 chameleon
@@ -288,12 +289,11 @@ are disabled.
 gc_resurrection_partial
 -----------------------
 
-Collect 5,000 independent rings of 21 nodes each while one finalizer retains
-half the rings. Timing includes the collections needed to reclaim the other
-half. If an older collector defers all garbage after resurrection, this
-includes the second collection needed to finish that work. Setup, validation,
-and final cleanup of rescued objects are outside timing. This CPython-only
-benchmark uses integer reclamation counts to verify the measured work.
+Collect 100,000 self-referential lists while one finalizer retains half of
+them. Timing includes the collections needed to reclaim the other half,
+including a second collection if an older collector defers all garbage after
+resurrection. Setup, validation, and cleanup of rescued objects are outside
+timing. This CPython-only benchmark verifies the reclamation counts.
 
 
 gc_tuple_survivors

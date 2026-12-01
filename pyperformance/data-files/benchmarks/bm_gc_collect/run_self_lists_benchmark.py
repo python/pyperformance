@@ -75,6 +75,4 @@ if __name__ == "__main__":
     runner = pyperf.Runner()
     runner.metadata["description"] = "Full collection of synthetic one-element self-referential lists"
     runner.metadata["gc_cycles"] = CYCLES
-    runner.metadata["gc_nodes"] = CYCLES
-    runner.metadata["gc_references"] = CYCLES
     runner.bench_time_func("gc_collect_self_lists", benchmark_collection, CYCLES)

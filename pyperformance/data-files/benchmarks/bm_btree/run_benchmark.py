@@ -456,6 +456,26 @@ def run_frozen_bench(loops):
     return total_time
 
 
+def run_frozen_worker(loops):
+    """Run the frozen benchmark in an owned pyperf worker.
+
+    loops: Number of trees and measured collections.
+    Return: Collection wall time in seconds, excluding worker preparation.
+    The worker's existing permanent generation may be unfrozen.
+    Automatic GC is restored on return or failure.
+    """
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        gc.unfreeze()
+        return run_frozen_bench(loops)
+    finally:
+        if was_enabled:
+            gc.enable()
+        else:
+            gc.disable()
+
+
 def run_bench(loops, gc_only):
     # Create the set of records outside the timed section.  In a real
     # application, the data would likely come from a file, a database or
@@ -516,6 +536,6 @@ if __name__ == "__main__":
         bench_name += '_frozen'
         runner.metadata["description"] = "Full collection of a B-tree created after freezing the startup heap"
         runner.metadata["btree_num_nodes"] = FROZEN_NUM_NODES
-        benchmark = run_frozen_bench
+        benchmark = run_frozen_worker if args.worker else run_frozen_bench
         benchmark_args = ()
     runner.bench_time_func(bench_name, benchmark, *benchmark_args)
