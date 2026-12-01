@@ -4,7 +4,7 @@ Calculate `factorial` using the decimal module.
 - 2024-06-14: Michael Droettboom copied this from
   Modules/_decimal/tests/bench.py in the CPython source and adapted to use
   pyperf.
-- 2026-09-26: Sergey B Kirpichev, use sys.set_int_max_str_digits(0).
+- 2026-12-01: Sergey B Kirpichev, use sys.set_int_max_str_digits(0).
 """
 
 # Original copyright notice in CPython source:
