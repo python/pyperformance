@@ -19,8 +19,9 @@ Version 2.0.0 (unreleased)
   and its results are mostly noise
 * Fix benchmark selection checking Python version requirements against the
   running interpreter instead of the target specified by ``--python``
-* Enable bechmarks (``decimal_pi`` and ``decimal factorial``)
-  for the ``decimal`` module
+* Enable the ``decimal_factorial`` and ``decimal_pi`` benchmarks, which were
+  added in 1.11.0 but never listed in the manifest. ``decimal_factorial`` is
+  skipped on PyPy.
 
 Version 1.14.0 (2026-02-07)
 ---------------------------
