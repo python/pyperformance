@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from unittest import mock
 
 from pyperformance import (
-    _benchmark,
     _benchmark_metadata,
     _manifest,
     _pythoninfo,
@@ -35,15 +34,16 @@ def target_info(name, version, implementation_version=None):
 
 
 class BenchmarkCompatibilityTests(unittest.TestCase):
-    """Exercise compatibility metadata and selection for the target interpreter."""
+    """Exercise allowlist metadata and selection for the effective interpreter."""
 
     def setUp(self):
-        """Provide an isolated directory for benchmark metadata."""
+        """Provide isolated benchmark metadata and representative interpreters."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.cpython = target_info("cpython", (3, 12, 0))
         self.pypy = target_info("pypy", (3, 11, 0), (7, 3, 23))
+        self.other = target_info("new_python", (3, 12, 0), (1, 0, 0))
 
     def write_benchmark(self, name, tool_text="", requires_python=">=3.10"):
         """Write one benchmark's metadata in the isolated directory.
@@ -64,47 +64,48 @@ class BenchmarkCompatibilityTests(unittest.TestCase):
         return path
 
     def make_manifest(self):
-        """Create a catalog with portable, restricted, and version-gated cases.
+        """Create a catalog exercising unrestricted and combined restrictions.
 
-        Return: The loaded manifest and its file path.
+        Return: Parsed manifest with default and named groups.
         """
         paths = {
             "portable": self.write_benchmark("portable"),
+            # PyPy fails both checks, so its allowlist notice must precede version filtering.
             "cpython_only": self.write_benchmark(
-                "cpython_only", 'python_implementations = ["cpython"]'
+                "cpython_only", 'python_implementations = ["cpython"]', ">=3.12"
             ),
-            "new_python": self.write_benchmark("new_python", requires_python=">=3.12"),
+            "both_filters": self.write_benchmark(
+                "both_filters",
+                'python_implementations = ["cpython", "pypy"]\nunsupported_implementations = ["pypy"]',
+            ),
         }
-        path = self.root / "MANIFEST"
         text = "[benchmarks]\n\nname\tmetafile\n"
-        text += "".join(f"{name}\t{metafile}\n" for name, metafile in paths.items())
-        text += "\n[group default]\nportable\ncpython_only\nnew_python\n"
+        text += "".join(f"{name}\t{path}\n" for name, path in paths.items())
+        text += "\n[group default]\nportable\ncpython_only\nboth_filters\n"
         text += "\n[group gc]\nportable\ncpython_only\n"
-        path.write_text(text)
-        return _manifest.load_manifest(str(path)), path
+        return _manifest.parse_manifest(text, filename=str(self.root / "MANIFEST"))
 
     def select(self, selection, manifest, info):
-        """Resolve one selection while retaining its user-facing notices.
+        """Select with resolved interpreter information and capture notices.
 
         selection: Command-line benchmark selection.
         manifest: Catalog containing the test benchmarks.
-        info: Target interpreter information.
+        info: Resolved target interpreter information.
         Return: Sorted selected names and captured stderr.
         """
+        options = SimpleNamespace(benchmarks=selection, python="/unused")
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
-            selected = cli._select_benchmarks(selection, manifest, info)
+        with (
+            mock.patch.object(cli, "_manifest_from_options", return_value=manifest),
+            mock.patch.object(
+                _pythoninfo,
+                "get_info",
+                side_effect=AssertionError("resolved target was not reused"),
+            ),
+            contextlib.redirect_stderr(stderr),
+        ):
+            selected = cli._benchmarks_from_options(options, info)
         return sorted(benchmark.name for benchmark in selected), stderr.getvalue()
-
-    def test_omitted_metadata_allows_every_implementation(self):
-        """An unrestricted benchmark should expose no implementation filter."""
-        path = self.write_benchmark("portable")
-        metadata, _ = _benchmark_metadata.load_metadata(str(path))
-        self.assertNotIn("python_implementations", metadata)
-        benchmark = _benchmark.Benchmark(
-            _benchmark.BenchmarkSpec("portable", "1.0"), str(path)
-        )
-        self.assertFalse(benchmark.python_implementations)
 
     def test_metadata_normalizes_names(self):
         """Names should be case-insensitive without requiring a central registry."""
@@ -125,7 +126,6 @@ class BenchmarkCompatibilityTests(unittest.TestCase):
         overridden.write_text(
             '[tool.pyperformance]\nname = "overridden"\npython_implementations = ["PyPy"]\n'
         )
-
         metadata, _ = _benchmark_metadata.load_metadata(str(inherited))
         self.assertEqual(metadata["python_implementations"], ["cpython"])
         metadata, _ = _benchmark_metadata.load_metadata(str(overridden))
@@ -149,45 +149,28 @@ class BenchmarkCompatibilityTests(unittest.TestCase):
                     _benchmark_metadata.load_metadata(str(path))
 
     def test_selection_uses_target_compatibility(self):
-        """Names and groups should use the target language and implementation."""
-        manifest, _ = self.make_manifest()
+        """Selection should apply allowlists, version limits, and denylists in order."""
+        manifest = self.make_manifest()
+        pypy_notice = "Skipping cpython_only: target implementation pypy is not supported (supported: cpython)\n"
+        other_notice = "Skipping cpython_only: target implementation new_python is not supported (supported: cpython)\n"
         cases = (
-            ("default", ["cpython_only", "new_python", "portable"], ["portable"], True),
-            ("all", ["cpython_only", "new_python", "portable"], ["portable"], True),
-            ("gc", ["cpython_only", "portable"], ["portable"], True),
-            ("portable", ["portable"], ["portable"], False),
-            ("cpython_only", ["cpython_only"], [], True),
-            ("portable,cpython_only", ["cpython_only", "portable"], ["portable"], True),
-            ("all,-cpython_only", ["new_python", "portable"], ["portable"], False),
+            ("default", self.cpython, ["both_filters", "cpython_only", "portable"], ""),
+            ("default", self.pypy, ["portable"], pypy_notice),
+            ("all", self.pypy, ["portable"], pypy_notice),
+            ("gc", self.pypy, ["portable"], pypy_notice),
+            ("cpython_only", self.pypy, [], pypy_notice),
+            ("portable,cpython_only", self.pypy, ["portable"], pypy_notice),
+            ("all,-cpython_only", self.pypy, ["portable"], ""),
+            ("portable", self.other, ["portable"], ""),
+            ("cpython_only", self.other, [], other_notice),
         )
-        notice = "Skipping cpython_only: target implementation pypy is not supported (supported: cpython)\n"
-        for selection, cpython_names, pypy_names, skipped in cases:
-            with self.subTest(selection=selection, implementation="cpython"):
+        for selection, info, names, notice in cases:
+            with self.subTest(
+                selection=selection, implementation=info.sys.implementation.name
+            ):
                 self.assertEqual(
-                    self.select(selection, manifest, self.cpython), (cpython_names, "")
+                    self.select(selection, manifest, info), (names, notice)
                 )
-            with self.subTest(selection=selection, implementation="pypy"):
-                self.assertEqual(
-                    self.select(selection, manifest, self.pypy),
-                    (pypy_names, notice if skipped else ""),
-                )
-
-    def test_implementation_notice_when_version_is_also_unsupported(self):
-        """An implementation restriction should remain visible when both checks fail."""
-        metadata = self.write_benchmark(
-            "cpython_new",
-            'python_implementations = ["cpython"]',
-            requires_python=">=3.12",
-        )
-        path = self.root / "MANIFEST"
-        path.write_text(f"[benchmarks]\n\nname\tmetafile\ncpython_new\t{metadata}\n")
-        manifest = _manifest.load_manifest(str(path))
-        names, stderr = self.select("cpython_new", manifest, self.pypy)
-        self.assertEqual(names, [])
-        self.assertEqual(
-            stderr,
-            "Skipping cpython_new: target implementation pypy is not supported (supported: cpython)\n",
-        )
 
     def test_empty_run_stops_before_benchmark_preparation(self):
         """An empty selection should fail before preparing benchmark environments."""
@@ -204,50 +187,32 @@ class BenchmarkCompatibilityTests(unittest.TestCase):
         run_benchmarks.assert_not_called()
 
     def test_registered_gc_benchmarks_use_supported_implementations(self):
-        """Normal and all selections should retain portable GC coverage on PyPy."""
+        """Default selection should retain portable GC coverage on PyPy."""
         manifest = _manifest.load_manifest(None)
-        portable = {"gc_collect_large", "gc_collect_self_lists", "gc_tuple_survivors"}
-        restricted = {
-            "btree_gc_only_frozen",
-            "gc_weakref_recheck",
-            "gc_resurrection_partial",
-            "gc_resurrection_full",
-        }
-        for selection in ("default", "all"):
-            with self.subTest(selection=selection, implementation="cpython"):
-                names, _ = self.select(selection, manifest, self.cpython)
-                self.assertTrue(portable | restricted <= set(names))
-            with self.subTest(selection=selection, implementation="pypy"):
-                names, stderr = self.select(selection, manifest, self.pypy)
-                self.assertTrue(portable <= set(names))
-                self.assertTrue(restricted.isdisjoint(names))
-                for name in restricted:
-                    self.assertIn(
-                        f"Skipping {name}: target implementation pypy is not supported",
-                        stderr,
-                    )
+        portable = {"gc_collect_self_lists", "gc_tuple_survivors"}
+        restricted = {"btree_gc_only_frozen", "gc_resurrection_partial"}
+        names, _ = self.select("default", manifest, self.cpython)
+        self.assertTrue(portable | restricted <= set(names))
+        names, stderr = self.select("default", manifest, self.pypy)
+        self.assertTrue(portable <= set(names))
+        self.assertTrue(restricted.isdisjoint(names))
+        for name in restricted:
+            self.assertIn(
+                f"Skipping {name}: target implementation pypy is not supported", stderr
+            )
 
     def test_dispatch_selects_for_the_effective_interpreter(self):
-        """Commands should select for the interpreter they pass to execution."""
-        _, manifest_path = self.make_manifest()
-
-        def get_info(executable=sys.executable):
-            """Return the synthetic interpreter named by the command."""
-            if executable == "/target-pypy":
-                return self.pypy
-            if executable == sys.executable:
-                return self.cpython
-            raise AssertionError(f"unexpected interpreter: {executable}")
-
+        """Commands should select for execution; list_groups should remain unfiltered."""
         cases = (
-            ("run", None, False, ["portable"]),
-            ("list", None, False, ["portable"]),
-            ("venv", "create", False, ["portable"]),
-            ("venv", "recreate", False, ["portable"]),
-            ("venv", "create", True, ["cpython_only", "new_python", "portable"]),
-            ("venv", "recreate", True, ["cpython_only", "new_python", "portable"]),
+            ("run", None, False),
+            ("list", None, False),
+            ("venv", "create", False),
+            ("venv", "recreate", False),
+            ("venv", "create", True),
+            ("venv", "recreate", True),
+            ("list_groups", None, False),
         )
-        for action, venv_action, explicit_venv, expected in cases:
+        for action, venv_action, explicit_venv in cases:
             with self.subTest(
                 action=action, venv_action=venv_action, explicit_venv=explicit_venv
             ):
@@ -255,42 +220,59 @@ class BenchmarkCompatibilityTests(unittest.TestCase):
                     action=action,
                     python="/target-pypy",
                     benchmarks="all",
-                    manifest=str(manifest_path),
+                    manifest=None,
                     venv="/explicit-venv" if explicit_venv else None,
                     venv_action=venv_action,
+                    tags=False,
                 )
                 command_name = (
                     "cmd_venv_" + venv_action if action == "venv" else "cmd_" + action
                 )
-                with contextlib.ExitStack() as stack:
-                    stack.enter_context(
-                        mock.patch.object(cli, "is_installed", return_value=True)
-                    )
-                    stack.enter_context(
-                        mock.patch.object(
-                            cli, "parse_args", return_value=(mock.Mock(), options)
-                        )
-                    )
-                    stack.enter_context(
-                        mock.patch.object(_pythoninfo, "get_info", side_effect=get_info)
-                    )
-                    stack.enter_context(
-                        mock.patch.object(
-                            _venv, "get_venv_root", return_value="/generated-venv"
-                        )
-                    )
-                    command = stack.enter_context(mock.patch.object(cli, command_name))
-                    stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                with (
+                    mock.patch.object(cli, "is_installed", return_value=True),
+                    mock.patch.object(
+                        cli, "parse_args", return_value=(mock.Mock(), options)
+                    ),
+                    mock.patch.object(
+                        _pythoninfo, "get_info", return_value=self.pypy
+                    ) as get_info,
+                    mock.patch.object(
+                        _venv, "get_venv_root", return_value="/generated-venv"
+                    ),
+                    mock.patch.object(
+                        cli,
+                        "_manifest_from_options",
+                        return_value=mock.sentinel.manifest,
+                    ),
+                    mock.patch.object(
+                        cli,
+                        "_benchmarks_from_options",
+                        return_value=mock.sentinel.benchmarks,
+                    ) as select,
+                    mock.patch.object(cli, command_name) as command,
+                ):
                     cli._main()
-                command.assert_called_once()
-                selected = command.call_args.args[-1]
-                self.assertEqual(
-                    sorted(benchmark.name for benchmark in selected), expected
-                )
-                if action == "venv":
-                    self.assertIs(
-                        command.call_args.args[-2], None if explicit_venv else self.pypy
+                if action == "list_groups":
+                    select.assert_not_called()
+                    command.assert_called_once_with(
+                        mock.sentinel.manifest, showtags=False
                     )
+                elif action == "venv":
+                    target = sys.executable if explicit_venv else self.pypy
+                    select.assert_called_once_with(options, target)
+                    command.assert_called_once_with(
+                        options,
+                        options.venv or "/generated-venv",
+                        None if explicit_venv else self.pypy,
+                        mock.sentinel.benchmarks,
+                    )
+                else:
+                    select.assert_called_once_with(options, options.python)
+                    command.assert_called_once_with(options, mock.sentinel.benchmarks)
+                if action == "venv" and not explicit_venv:
+                    get_info.assert_called_once_with(options.python)
+                else:
+                    get_info.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -1,12 +1,11 @@
-"""Measure collection when callbacks require garbage to be checked again."""
+"""Measure collection when a finalizer resurrects part of the garbage."""
 
 import gc
-import weakref
 
 import pyperf
 
 
-CYCLES = 10_000
+CYCLES = 5_000
 RING_SIZE = 21
 
 
@@ -15,7 +14,7 @@ class Node:
 
     next: Next ring member.
     prev: Previous ring member.
-    __weakref__: Slot used by the weakref callback variant.
+    __weakref__: Preserve weakref-capable nodes without creating callbacks.
     """
 
     __slots__ = ("next", "prev", "__weakref__")
@@ -30,7 +29,7 @@ class Node:
 
 
 class Rescuer(Node):
-    """A ring member whose finalizer retains a selected part of the graph.
+    """A ring member whose finalizer retains half the fixture rings.
 
     payload: List of ring roots retained with this object.
     calls: Number of finalizer calls for the current population.
@@ -59,21 +58,6 @@ class Rescuer(Node):
         Rescuer.holder[0] = self
 
 
-weakref_calls = 0
-weakref_was_cleared = False
-
-
-def record_weakref(reference):
-    """Record one callback without retaining a fixture object.
-
-    reference: Weakref supplied by the collector.
-    Return: None.
-    """
-    global weakref_calls, weakref_was_cleared
-    weakref_calls += 1
-    weakref_was_cleared = reference() is None
-
-
 def create_cycles(cycles):
     """Create independent bidirectional rings.
 
@@ -95,84 +79,41 @@ def create_cycles(cycles):
     return roots
 
 
-def prepare_collection(cycles, mode):
-    """Create the selected graph while retaining all its rings.
+def prepare_collection(cycles):
+    """Create a rooted graph whose finalizer will retain half its rings.
 
     cycles: Even number of rings, at least two.
-    mode: weakref, partial, or full.
-    Return: Construction roots and the retained callback weakref, if any.
+    Return: Construction roots holding every ring.
     """
-    global weakref_calls, weakref_was_cleared
     assert cycles >= 2 and cycles % 2 == 0
-    if mode not in ("weakref", "partial", "full"):
-        raise ValueError("unknown resurrection mode: " + mode)
     if Rescuer.holder[0] is not None:
         raise RuntimeError("a prior rescued graph is still retained")
     Rescuer.calls = 0
-    weakref_calls = 0
-    weakref_was_cleared = False
     roots = create_cycles(cycles)
-    if mode == "weakref":
-        return roots, weakref.ref(roots[0], record_weakref)
-
-    if mode == "partial":
-        selected = cycles // 2
-    else:
-        assert mode == "full"
-        selected = cycles
-    # Copy even the full set so both modes drop the same construction root.
-    rescuer = Rescuer(roots[:selected])
+    rescuer = Rescuer(roots[:cycles // 2])
     first = roots[0]
     successor = first.next
     first.next = rescuer
     rescuer.prev = first
     rescuer.next = successor
     successor.prev = rescuer
-    return roots, None
+    return roots
 
 
-def check_events(mode, reference):
-    """Check the callback events for one population.
-
-    mode: weakref, partial, or full.
-    reference: Retained weakref in weakref mode, otherwise None.
-    Return: None after checking event counts and weakref state.
-    """
-    expected_callbacks = 1 if mode == "weakref" else 0
-    expected_finalizers = 0 if mode == "weakref" else 1
-    if weakref_calls != expected_callbacks:
-        raise RuntimeError(f"observed {weakref_calls} weakref callbacks, expected {expected_callbacks}")
-    if Rescuer.calls != expected_finalizers:
-        raise RuntimeError(f"observed {Rescuer.calls} finalizers, expected {expected_finalizers}")
-    if mode == "weakref":
-        if reference is None or reference() is not None or not weakref_was_cleared:
-            raise RuntimeError("weakref callback did not observe a cleared reference")
-        if Rescuer.holder[0] is not None:
-            raise RuntimeError("weakref callback unexpectedly retained a graph")
-    else:
-        assert mode in ("partial", "full")
-        if reference is not None or weakref_was_cleared:
-            raise RuntimeError("resurrection unexpectedly recorded a weakref callback")
-
-
-def check_rescued_graph(cycles, mode, complete):
-    """Check ownership and selected links in the rescued graph.
+def check_rescued_graph(cycles, complete):
+    """Check finalization, ownership, and selected links in the rescued graph.
 
     cycles: Number of rings created for this population.
-    mode: partial or full.
     complete: Whether to inspect every retained ring instead of local links.
     Return: Expected number of original ring nodes retained.
     """
-    if mode == "partial":
-        selected = cycles // 2
-    elif mode == "full":
-        selected = cycles
-    else:
-        raise ValueError("unknown rescued-graph mode: " + mode)
+    if Rescuer.calls != 1:
+        raise RuntimeError(f"observed {Rescuer.calls} finalizers, expected 1")
     rescuer = Rescuer.holder[0]
     if type(rescuer) is not Rescuer:
         raise RuntimeError("finalizer did not retain its Rescuer")
     roots = rescuer.payload
+    selected = cycles // 2
     if type(roots) is not list or len(roots) != selected:
         raise RuntimeError("rescued payload has an unexpected type or size")
     if rescuer.next.prev is not rescuer or rescuer.prev.next is not rescuer:
@@ -195,11 +136,10 @@ def check_rescued_graph(cycles, mode, complete):
     return selected * RING_SIZE
 
 
-def collect_population(cycles, mode, complete):
+def collect_population(cycles, complete):
     """Measure reclamation of one population and release its rescued objects.
 
-    cycles: Even number of rings, at least two.
-    mode: weakref, partial, or full.
+    cycles: Even number of rings in the population, at least two.
     complete: Whether to inspect every rescued ring outside timing.
     Return: Wall time spent in collections needed to reclaim unrescued garbage.
     Setup, validation, and final cleanup are excluded. Automatic GC is restored.
@@ -209,41 +149,32 @@ def collect_population(cycles, mode, complete):
         raise RuntimeError("benchmark requires GC debug flags to be disabled")
     was_enabled = gc.isenabled()
     roots = None
-    reference = None
     needs_cleanup = True
     try:
         gc.disable()
         gc.collect()
         if gc.garbage:
             raise RuntimeError("benchmark starts with uncollectable garbage")
-        roots, reference = prepare_collection(cycles, mode)
+        roots = prepare_collection(cycles)
         roots = None
         started = pyperf.perf_counter()
         collected = gc.collect()
         total_time = pyperf.perf_counter() - started
         if type(collected) is not int:
             raise RuntimeError("benchmark requires gc.collect() to report an integer reclamation count")
-        check_events(mode, reference)
 
-        nodes = cycles * RING_SIZE
-        if mode == "weakref":
-            expected_collected = nodes
-            expected_cleanup = 0
-        else:
-            assert mode in ("partial", "full")
-            rescued_nodes = check_rescued_graph(cycles, mode, complete)
-            expected_collected = nodes - rescued_nodes
-            # The Rescuer and its payload list add two tracked objects.
-            expected_cleanup = rescued_nodes + 2
+        rescued_nodes = check_rescued_graph(cycles, complete)
+        expected_collected = cycles * RING_SIZE - rescued_nodes
+        # The Rescuer and its payload list add two tracked objects.
+        expected_cleanup = rescued_nodes + 2
 
-        if mode == "partial" and collected == 0:
+        if collected == 0:
             # Older collectors defer the whole set when any object resurrects.
             # Include the collection needed to finish the same reclamation work.
             started = pyperf.perf_counter()
             collected = gc.collect()
             total_time += pyperf.perf_counter() - started
-            check_events(mode, reference)
-            check_rescued_graph(cycles, mode, False)
+            check_rescued_graph(cycles, False)
         if type(collected) is not int or collected != expected_collected:
             raise RuntimeError(f"collection reclaimed {collected} objects, expected {expected_collected}")
 
@@ -251,7 +182,8 @@ def collect_population(cycles, mode, complete):
         cleanup = gc.collect()
         if type(cleanup) is not int or cleanup != expected_cleanup:
             raise RuntimeError(f"cleanup reclaimed {cleanup} objects, expected {expected_cleanup}")
-        check_events(mode, reference)
+        if Rescuer.calls != 1:
+            raise RuntimeError(f"observed {Rescuer.calls} finalizers, expected 1")
         if Rescuer.holder[0] is not None or gc.garbage:
             raise RuntimeError("cleanup retained a graph or uncollectable garbage")
         needs_cleanup = False
@@ -259,7 +191,6 @@ def collect_population(cycles, mode, complete):
     finally:
         try:
             roots = None
-            reference = None
             Rescuer.holder[0] = None
             if needs_cleanup:
                 gc.collect()
@@ -271,42 +202,25 @@ def collect_population(cycles, mode, complete):
                 gc.disable()
 
 
-def benchmark_collection(loops, cycles, mode):
-    """Time repeated collections with the selected callback outcome.
+def benchmark_collection(loops):
+    """Time repeated collections that resurrect half the fixture rings.
 
     loops: Number of measured populations.
-    cycles: Even number of rings in each population, at least two.
-    mode: weakref, partial, or full.
     Return: Total collection wall time in seconds.
     """
     total_time = 0.0
     for _ in range(loops):
-        total_time += collect_population(cycles, mode, False)
+        total_time += collect_population(CYCLES, False)
     return total_time
 
 
-def add_cmdline_args(command, args):
-    """Pass the selected graph size and callback mode to each worker.
-
-    command: Worker command to extend.
-    args: Parsed benchmark arguments.
-    Return: None.
-    """
-    command.extend(("--cycles", str(args.cycles), "--mode", args.mode))
-
-
 if __name__ == "__main__":
-    runner = pyperf.Runner(add_cmdline_args=add_cmdline_args)
-    runner.argparser.add_argument("--cycles", type=int, default=CYCLES, help="Even number of independent reference cycles.")
-    runner.argparser.add_argument("--mode", choices=("weakref", "partial", "full"), required=True)
-    args = runner.parse_args()
-    if args.cycles < 2 or args.cycles % 2:
-        runner.argparser.error("--cycles must be an even integer of at least two")
-    names = {"weakref": "gc_weakref_recheck", "partial": "gc_resurrection_partial", "full": "gc_resurrection_full"}
-    runner.metadata["description"] = "GC callback and resurrection benchmark"
-    runner.metadata["gc_cycles"] = args.cycles
-    runner.metadata["gc_nodes"] = args.cycles * RING_SIZE
-    runner.metadata["gc_callback_mode"] = args.mode
+    runner = pyperf.Runner()
+    runner.parse_args()
+    runner.metadata["description"] = "GC collection with partial resurrection"
+    runner.metadata["gc_cycles"] = CYCLES
+    runner.metadata["gc_nodes"] = CYCLES * RING_SIZE
+    runner.metadata["gc_callback_mode"] = "partial"
     # Each worker proves the lifecycle on a small graph before reporting timings.
-    collect_population(2, args.mode, True)
-    runner.bench_time_func(names[args.mode], benchmark_collection, args.cycles, args.mode)
+    collect_population(2, True)
+    runner.bench_time_func("gc_resurrection_partial", benchmark_collection)

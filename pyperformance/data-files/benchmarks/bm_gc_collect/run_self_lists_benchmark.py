@@ -5,7 +5,7 @@ import gc
 import pyperf
 
 
-CYCLES = 1_000_000
+CYCLES = 500_000
 
 
 def create_self_lists(cycles):
@@ -71,24 +71,10 @@ def benchmark_collection(loops, cycles):
     return total_time
 
 
-def add_cmdline_args(command, args):
-    """Pass the selected population size to each worker.
-
-    command: Worker command to extend.
-    args: Parsed benchmark arguments.
-    Return: None.
-    """
-    command.extend(("--cycles", str(args.cycles)))
-
-
 if __name__ == "__main__":
-    runner = pyperf.Runner(add_cmdline_args=add_cmdline_args)
-    runner.argparser.add_argument("--cycles", type=int, default=CYCLES, help="Number of independent self-referential lists.")
-    args = runner.parse_args()
-    if args.cycles < 1:
-        runner.argparser.error("--cycles must be positive")
+    runner = pyperf.Runner()
     runner.metadata["description"] = "Full collection of synthetic one-element self-referential lists"
-    runner.metadata["gc_cycles"] = args.cycles
-    runner.metadata["gc_nodes"] = args.cycles
-    runner.metadata["gc_references"] = args.cycles
-    runner.bench_time_func("gc_collect_self_lists", benchmark_collection, args.cycles)
+    runner.metadata["gc_cycles"] = CYCLES
+    runner.metadata["gc_nodes"] = CYCLES
+    runner.metadata["gc_references"] = CYCLES
+    runner.bench_time_func("gc_collect_self_lists", benchmark_collection, CYCLES)

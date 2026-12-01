@@ -5,7 +5,7 @@ import gc
 import pyperf
 
 
-ENTRIES = 200_000
+ENTRIES = 100_000
 WIDTH = 16
 
 
@@ -64,28 +64,11 @@ def benchmark_collection(loops, entries, width):
     return total_time
 
 
-def add_cmdline_args(command, args):
-    """Pass the selected tuple population to each worker.
-
-    command: Worker command to extend.
-    args: Parsed benchmark arguments.
-    Return: None.
-    """
-    command.extend(("--entries", str(args.entries), "--width", str(args.width)))
-
-
 if __name__ == "__main__":
-    runner = pyperf.Runner(add_cmdline_args=add_cmdline_args)
-    runner.argparser.add_argument("--entries", type=int, default=ENTRIES, help="Number of retained tuples.")
-    runner.argparser.add_argument("--width", type=int, default=WIDTH, help="Number of None items in each tuple.")
-    args = runner.parse_args()
-    if args.entries < 1:
-        runner.argparser.error("--entries must be positive")
-    if args.width < 1:
-        runner.argparser.error("--width must be positive")
+    runner = pyperf.Runner()
     runner.metadata["description"] = "Collection of fresh retained tuples containing only None"
-    runner.metadata["gc_tuple_entries"] = args.entries
-    runner.metadata["gc_tuple_width"] = args.width
+    runner.metadata["gc_tuple_entries"] = ENTRIES
+    runner.metadata["gc_tuple_width"] = WIDTH
     runner.metadata["gc_tuple_items"] = "none"
     runner.metadata["gc_requested_generation"] = 0
-    runner.bench_time_func("gc_tuple_survivors", benchmark_collection, args.entries, args.width)
+    runner.bench_time_func("gc_tuple_survivors", benchmark_collection, ENTRIES, WIDTH)
