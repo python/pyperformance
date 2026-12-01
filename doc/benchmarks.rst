@@ -182,8 +182,12 @@ too slow at this precision (see `pypy/pypy#5814
 decimal_pi
 ----------
 
-Compute ``pi`` using the `decimal` module with several settings for
-a precision.
+Compute ``pi`` with the ``decimal`` module at context precisions of 9 and 19
+digits.
+
+This measures the speed of many operations on small ``Decimal`` values.
+See also the ``pidigits`` benchmark, which does a similar computation
+with ``int``.
 
 deepcopy
 --------
