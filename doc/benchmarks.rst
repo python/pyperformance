@@ -175,7 +175,7 @@ decimal_factorial
 Compute ``10000!`` and ``100000!`` exactly with the ``decimal`` module, using
 binary splitting.
 
-This benchmark is skipped on PyPy, where the pure-Python ``decimal`` module is
+This benchmark is skipped on PyPy, where the pure-Python ``decimal`` module
 hangs at this precision (see `pypy/pypy#5814
 <https://github.com/pypy/pypy/issues/5814>`_).
 
