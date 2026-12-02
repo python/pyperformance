@@ -19,6 +19,8 @@ Version 2.0.0 (unreleased)
   and its results are mostly noise
 * Fix benchmark selection checking Python version requirements against the
   running interpreter instead of the target specified by ``--python``
+* Add opt-in ``io`` benchmark group with the ``io_whole_file`` benchmark
+  (cached reads and writes, plus uncached reads)
 
 Version 1.14.0 (2026-02-07)
 ---------------------------
