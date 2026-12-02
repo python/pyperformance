@@ -176,7 +176,7 @@ Compute ``10000!`` and ``100000!`` exactly with the ``decimal`` module, using
 binary splitting.
 
 This benchmark is skipped on PyPy, where the pure-Python ``decimal`` module is
-too slow at this precision (see `pypy/pypy#5814
+hangs at this precision (see `pypy/pypy#5814
 <https://github.com/pypy/pypy/issues/5814>`_).
 
 decimal_pi
