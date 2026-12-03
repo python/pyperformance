@@ -904,7 +904,7 @@ def parse_config(filename, command):
         if bool(conf.upload_username) != bool(conf.upload_password_file):
             print(
                 "ERROR: username and password_file of the [upload] section "
-               f"of {filename} must be set together"
+                f"of {filename} must be set together"
             )
             sys.exit(1)
         if conf.upload_password_file and not os.access(
