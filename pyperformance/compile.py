@@ -1,3 +1,4 @@
+import base64
 import configparser
 import datetime
 import errno
@@ -14,7 +15,7 @@ import sys
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import pyperf
 
@@ -646,7 +647,13 @@ class BenchmarkRevision(Application):
         self.logger.error("Upload %s benchmarks to %s" % (len(suite), url))
 
         try:
-            response = urlopen(data=urlencode(data).encode("utf-8"), url=url)
+            request = build_upload_request(
+                url,
+                data,
+                self.conf.upload_username,
+                self.conf.upload_password_file,
+            )
+            response = urlopen(request)
             body = response.read()
             response.close()
         except HTTPError as err:
@@ -769,6 +776,18 @@ class Configuration:
     pass
 
 
+def build_upload_request(url, data, username="", password_file=""):
+    """Build the POST request that uploads results to a Codespeed website."""
+    request = Request(url, data=urlencode(data).encode("utf-8"))
+    if username:
+        with open(password_file, encoding="utf-8") as fp:
+            password = fp.read().strip()
+        credentials = f"{username}:{password}".encode("utf-8")
+        token = base64.b64encode(credentials).decode("ascii")
+        request.add_header("Authorization", f"Basic {token}")
+    return request
+
+
 def parse_config(filename, command):
     parse_compile = False
     parse_compile_all = False
@@ -865,6 +884,8 @@ def parse_config(filename, command):
     conf.executable = getstr("upload", "executable", default="")
     conf.project = getstr("upload", "project", default="")
     conf.environment = getstr("upload", "environment", default="")
+    conf.upload_username = getstr("upload", "username", default="")
+    conf.upload_password_file = getfile("upload", "password_file", default="")
 
     if check_upload and any(not getattr(conf, attr) for attr in UPLOAD_OPTIONS):
         print(
@@ -878,6 +899,28 @@ def parse_config(filename, command):
                 text += " (not set)"
             print(text)
         sys.exit(1)
+
+    if check_upload:
+        if bool(conf.upload_username) != bool(conf.upload_password_file):
+            print(
+                "ERROR: username and password_file of the [upload] section "
+                f"of {filename} must be set together"
+            )
+            sys.exit(1)
+        if conf.upload_password_file and not os.access(
+            conf.upload_password_file, os.R_OK
+        ):
+            print(
+                f"ERROR: cannot read the [upload] password_file {conf.upload_password_file}"
+            )
+            sys.exit(1)
+        if conf.upload_username and not conf.url.startswith("https://"):
+            print(
+                "ERROR: refusing to send upload credentials over an "
+                f"unencrypted connection: the [upload] url of {filename} must use "
+                "https://"
+            )
+            sys.exit(1)
 
     if parse_compile_all:
         # [compile_all]

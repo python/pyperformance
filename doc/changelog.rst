@@ -22,6 +22,9 @@ Version 2.0.0 (unreleased)
 * Enable the ``decimal_factorial`` and ``decimal_pi`` benchmarks, which were
   added in 1.12.0 but never listed in the manifest. ``decimal_factorial`` is
   skipped on PyPy.
+* ``upload``, ``compile`` and ``compile_all``: authenticate to Codespeed
+  with the new ``username`` and ``password_file`` options of the ``[upload]``
+  section.
 
 Version 1.14.0 (2026-02-07)
 ---------------------------
