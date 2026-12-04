@@ -432,12 +432,12 @@ def _main():
         cmd_show(options)
         sys.exit()
     elif options.action == "run":
-        benchmarks = _benchmarks_from_options(options, options.python)
+        benchmarks = _benchmarks_from_options(options)
         cmd_run(options, benchmarks)
     elif options.action == "compare":
         cmd_compare(options)
     elif options.action == "list":
-        benchmarks = _benchmarks_from_options(options, options.python)
+        benchmarks = _benchmarks_from_options(options)
         cmd_list(options, benchmarks)
     elif options.action == "list_groups":
         manifest = _manifest_from_options(options)

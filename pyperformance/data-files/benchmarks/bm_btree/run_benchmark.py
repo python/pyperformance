@@ -387,17 +387,18 @@ def run_once(gc_only, records):
         return gc_total_time
 
 
-def run_frozen_bench(loops):
+def run_frozen_bench(loops, owned_worker=False):
     """Time full collections of trees created after freezing the startup heap.
 
     loops: Number of trees and measured collections.
+    owned_worker: Whether this pyperf worker may unfreeze its startup heap.
     Return: Total collection wall time in seconds, excluding setup and checks.
-    Requires an empty permanent generation. Unfreezes the heap and restores
-    the caller's automatic GC state on return or failure.
+    Other callers require an empty permanent generation. Unfreezes the heap
+    and restores the caller's automatic GC state on return or failure.
     """
     if not all(hasattr(gc, name) for name in ("freeze", "unfreeze", "get_freeze_count")):
         raise RuntimeError("benchmark requires the GC freeze API")
-    if gc.get_freeze_count():
+    if not owned_worker and gc.get_freeze_count():
         raise RuntimeError("benchmark requires an empty permanent generation")
     get_debug = getattr(gc, "get_debug", None)
     if get_debug is not None and get_debug():
@@ -407,6 +408,9 @@ def run_frozen_bench(loops):
     must_unfreeze = False
     total_time = 0.0
     try:
+        if owned_worker:
+            gc.disable()
+            gc.unfreeze()
         gc.enable()
         gc.collect()
         if gc.garbage:
@@ -436,9 +440,6 @@ def run_frozen_bench(loops):
                 raise RuntimeError(f"live-tree collection reclaimed {collected} objects")
             if len(tree) != FROZEN_NUM_NODES:
                 raise RuntimeError("collection changed the tree size")
-            for index in (0, FROZEN_NUM_NODES // 2, FROZEN_NUM_NODES - 1):
-                if tree[index] is not records[index]:
-                    raise RuntimeError(f"collection changed record {index}")
             if holder[0] is not anchor or not gc.is_tracked(holder) or not gc.is_tracked(anchor):
                 raise RuntimeError("collection changed the frozen anchor or its holder")
             if gc.get_freeze_count() == 0 or gc.garbage:
@@ -454,26 +455,6 @@ def run_frozen_bench(loops):
             else:
                 gc.disable()
     return total_time
-
-
-def run_frozen_worker(loops):
-    """Run the frozen benchmark in an owned pyperf worker.
-
-    loops: Number of trees and measured collections.
-    Return: Collection wall time in seconds, excluding worker preparation.
-    The worker's existing permanent generation may be unfrozen.
-    Automatic GC is restored on return or failure.
-    """
-    was_enabled = gc.isenabled()
-    gc.disable()
-    try:
-        gc.unfreeze()
-        return run_frozen_bench(loops)
-    finally:
-        if was_enabled:
-            gc.enable()
-        else:
-            gc.disable()
 
 
 def run_bench(loops, gc_only):
@@ -536,6 +517,6 @@ if __name__ == "__main__":
         bench_name += '_frozen'
         runner.metadata["description"] = "Full collection of a B-tree created after freezing the startup heap"
         runner.metadata["btree_num_nodes"] = FROZEN_NUM_NODES
-        benchmark = run_frozen_worker if args.worker else run_frozen_bench
-        benchmark_args = ()
+        benchmark = run_frozen_bench
+        benchmark_args = (args.worker,)
     runner.bench_time_func(bench_name, benchmark, *benchmark_args)

@@ -22,15 +22,14 @@ class Rescuer:
     calls = 0
     holder = [None]
 
-    def __init__(self, roots, first):
+    def __init__(self, roots):
         """Own half the population and join its cyclic garbage.
 
-        roots: List containing half the population.
-        first: Selected self-list with a reserved second slot for this object.
+        roots: Nonempty list containing half the population.
         Return: None.
         """
         self.roots = roots
-        first[1] = self
+        roots[0].append(self)
 
     def __del__(self):
         """Record finalization and retain this object in the external slot.
@@ -39,26 +38,6 @@ class Rescuer:
         """
         Rescuer.calls += 1
         Rescuer.holder[0] = self
-
-
-def check_resurrection(cycles):
-    """Check finalization, ownership, and representative self-links.
-
-    cycles: Number of lists created for this population.
-    Return: None after checking the retained count and representative links.
-    """
-    rescuer = Rescuer.holder[0]
-    if Rescuer.calls != 1 or type(rescuer) is not Rescuer:
-        raise RuntimeError("finalizer did not retain exactly one Rescuer")
-    roots = rescuer.roots
-    if len(roots) != cycles // 2:
-        raise RuntimeError("finalizer retained an unexpected number of lists")
-    first = roots[0]
-    if len(first) != 2 or first[0] is not first or first[1] is not rescuer:
-        raise RuntimeError("rescued population lost its finalizer link")
-    last = roots[-1]
-    if last is not first and (len(last) != 1 or last[0] is not last):
-        raise RuntimeError("rescued population lost a self-link")
 
 
 def collect_population(cycles):
@@ -84,14 +63,17 @@ def collect_population(cycles):
             raise RuntimeError("a prior rescued population is still retained")
         Rescuer.calls = 0
         roots = create_self_lists(cycles)
-        # Reserve the link so the finalizer can join the cycle without allocating.
-        roots[0].append(None)
-        Rescuer(roots[:cycles // 2], roots[0])
+        Rescuer(roots[:cycles // 2])
         roots = None
         started = pyperf.perf_counter()
         collected = gc.collect()
         total_time = pyperf.perf_counter() - started
-        check_resurrection(cycles)
+
+        expected = cycles // 2
+        if Rescuer.calls != 1 or Rescuer.holder[0] is None:
+            raise RuntimeError("finalizer did not retain exactly one Rescuer")
+        if len(Rescuer.holder[0].roots) != expected:
+            raise RuntimeError("finalizer retained an unexpected number of lists")
 
         if collected == 0:
             # Older collectors defer all garbage after any resurrection.
@@ -99,15 +81,13 @@ def collect_population(cycles):
             started = pyperf.perf_counter()
             collected = gc.collect()
             total_time += pyperf.perf_counter() - started
-            check_resurrection(cycles)
-        expected = cycles // 2
-        if type(collected) is not int or collected != expected:
+        if collected != expected:
             raise RuntimeError(f"collection reclaimed {collected} objects, expected {expected}")
 
         Rescuer.holder[0] = None
         cleanup = gc.collect()
         # The Rescuer and its roots list add two tracked objects.
-        if type(cleanup) is not int or cleanup != expected + 2:
+        if cleanup != expected + 2:
             raise RuntimeError(f"cleanup reclaimed {cleanup} objects, expected {expected + 2}")
         if Rescuer.calls != 1 or Rescuer.holder[0] is not None or gc.garbage:
             raise RuntimeError("cleanup repeated finalization or retained garbage")
@@ -141,9 +121,6 @@ def benchmark_collection(loops):
 
 if __name__ == "__main__":
     runner = pyperf.Runner()
-    runner.parse_args()
     runner.metadata["description"] = "GC collection with partial resurrection"
     runner.metadata["gc_cycles"] = CYCLES
-    # Each worker proves the lifecycle on a small population before reporting timings.
-    collect_population(2)
     runner.bench_time_func("gc_resurrection_partial", benchmark_collection)

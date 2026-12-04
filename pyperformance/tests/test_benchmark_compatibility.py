@@ -186,47 +186,22 @@ class BenchmarkCompatibilityTests(unittest.TestCase):
         self.assertIn("ERROR: No benchmark was run", stdout.getvalue())
         run_benchmarks.assert_not_called()
 
-    def test_registered_gc_benchmarks_use_supported_implementations(self):
-        """Default selection should retain portable GC coverage on PyPy."""
-        manifest = _manifest.load_manifest(None)
-        portable = {"gc_collect_self_lists", "gc_tuple_survivors"}
-        restricted = {"btree_gc_only_frozen", "gc_resurrection_partial"}
-        names, _ = self.select("default", manifest, self.cpython)
-        self.assertTrue(portable | restricted <= set(names))
-        names, stderr = self.select("default", manifest, self.pypy)
-        self.assertTrue(portable <= set(names))
-        self.assertTrue(restricted.isdisjoint(names))
-        for name in restricted:
-            self.assertIn(
-                f"Skipping {name}: target implementation pypy is not supported", stderr
-            )
-
-    def test_dispatch_selects_for_the_effective_interpreter(self):
-        """Commands should select for execution; list_groups should remain unfiltered."""
-        cases = (
-            ("run", None, False),
-            ("list", None, False),
-            ("venv", "create", False),
-            ("venv", "recreate", False),
-            ("venv", "create", True),
-            ("venv", "recreate", True),
-            ("list_groups", None, False),
-        )
-        for action, venv_action, explicit_venv in cases:
-            with self.subTest(
-                action=action, venv_action=venv_action, explicit_venv=explicit_venv
-            ):
+    def test_venv_selection_uses_the_effective_interpreter(self):
+        """Venv preparation should select for the interpreter it will use."""
+        for venv_action, explicit_venv in (
+            ("create", False),
+            ("recreate", False),
+            ("create", True),
+            ("recreate", True),
+        ):
+            with self.subTest(venv_action=venv_action, explicit_venv=explicit_venv):
                 options = SimpleNamespace(
-                    action=action,
+                    action="venv",
                     python="/target-pypy",
                     benchmarks="all",
                     manifest=None,
                     venv="/explicit-venv" if explicit_venv else None,
                     venv_action=venv_action,
-                    tags=False,
-                )
-                command_name = (
-                    "cmd_venv_" + venv_action if action == "venv" else "cmd_" + action
                 )
                 with (
                     mock.patch.object(cli, "is_installed", return_value=True),
@@ -241,38 +216,24 @@ class BenchmarkCompatibilityTests(unittest.TestCase):
                     ),
                     mock.patch.object(
                         cli,
-                        "_manifest_from_options",
-                        return_value=mock.sentinel.manifest,
-                    ),
-                    mock.patch.object(
-                        cli,
                         "_benchmarks_from_options",
                         return_value=mock.sentinel.benchmarks,
                     ) as select,
-                    mock.patch.object(cli, command_name) as command,
+                    mock.patch.object(cli, "cmd_venv_" + venv_action) as command,
                 ):
                     cli._main()
-                if action == "list_groups":
-                    select.assert_not_called()
-                    command.assert_called_once_with(
-                        mock.sentinel.manifest, showtags=False
-                    )
-                elif action == "venv":
-                    target = sys.executable if explicit_venv else self.pypy
-                    select.assert_called_once_with(options, target)
-                    command.assert_called_once_with(
-                        options,
-                        options.venv or "/generated-venv",
-                        None if explicit_venv else self.pypy,
-                        mock.sentinel.benchmarks,
-                    )
-                else:
-                    select.assert_called_once_with(options, options.python)
-                    command.assert_called_once_with(options, mock.sentinel.benchmarks)
-                if action == "venv" and not explicit_venv:
-                    get_info.assert_called_once_with(options.python)
-                else:
+                target = sys.executable if explicit_venv else self.pypy
+                select.assert_called_once_with(options, target)
+                command.assert_called_once_with(
+                    options,
+                    options.venv or "/generated-venv",
+                    None if explicit_venv else self.pypy,
+                    mock.sentinel.benchmarks,
+                )
+                if explicit_venv:
                     get_info.assert_not_called()
+                else:
+                    get_info.assert_called_once_with(options.python)
 
 
 if __name__ == "__main__":

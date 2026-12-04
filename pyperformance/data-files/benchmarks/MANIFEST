@@ -36,7 +36,7 @@ gc_traversal	<local>
 gc_collect	<local>
 gc_collect_self_lists	<local:gc_collect>
 gc_resurrection_partial	<local:gc_collect>
-gc_tuple_survivors	<local>
+gc_tuple_survivors	<local:gc_collect>
 generators	<local>
 chameleon	<local>
 chaos	<local>

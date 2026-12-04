@@ -58,7 +58,7 @@ def benchmark_collection(loops, cycles):
                 raise RuntimeError("collection produced uncollectable garbage")
         completed = True
     finally:
-        roots = None
+        del roots
         try:
             if not completed:
                 # A failed worker should not leave its released cycles behind.
