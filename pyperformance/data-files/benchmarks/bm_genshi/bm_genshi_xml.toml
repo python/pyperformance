@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "genshi_xml"
+extra_opts = ["xml"]

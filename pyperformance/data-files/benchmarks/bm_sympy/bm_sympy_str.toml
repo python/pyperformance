@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "sympy_str"
+extra_opts = ["str"]

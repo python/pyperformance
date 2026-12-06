@@ -22,11 +22,22 @@ def bench_thread_pool(c: int, n: int, chunk: int) -> None:
             pass
 
 
+
+def add_cmdline_args(cmd, args):
+    if args.benchmark:
+        cmd.append(args.benchmark)
+
+
 if __name__ == "__main__":
-    runner = pyperf.Runner()
+    runner = pyperf.Runner(add_cmdline_args=add_cmdline_args)
     runner.metadata["description"] = "concurrent model communication benchmark"
+    runner.argparser.add_argument("benchmark", nargs='?',
+                                  choices=("mp_pool", "thread_pool"))
+    args = runner.parse_args()
     count = 1000
     chunk = 10
     num_core = 2
-    runner.bench_func("bench_mp_pool", bench_mp_pool, num_core, count, chunk)
-    runner.bench_func("bench_thread_pool", bench_thread_pool, num_core, count, chunk)
+    if args.benchmark in (None, "mp_pool"):
+        runner.bench_func("bench_mp_pool", bench_mp_pool, num_core, count, chunk)
+    if args.benchmark in (None, "thread_pool"):
+        runner.bench_func("bench_thread_pool", bench_thread_pool, num_core, count, chunk)

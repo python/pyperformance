@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "deepcopy"
+extra_opts = ["deepcopy"]

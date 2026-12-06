@@ -13,11 +13,21 @@ printable = [('string', (1, 2), [3, 4], {5: 6, 7: 8})] * 100_000
 p = PrettyPrinter()
 
 
-if __name__ == '__main__':
-    runner = pyperf.Runner()
-    runner.metadata['description'] = 'pprint benchmark'
 
-    if hasattr(p, '_safe_repr'):
+def add_cmdline_args(cmd, args):
+    if args.benchmark:
+        cmd.append(args.benchmark)
+
+
+if __name__ == '__main__':
+    runner = pyperf.Runner(add_cmdline_args=add_cmdline_args)
+    runner.metadata['description'] = 'pprint benchmark'
+    runner.argparser.add_argument("benchmark", nargs='?',
+                                  choices=("safe_repr", "pformat"))
+    args = runner.parse_args()
+
+    if args.benchmark in (None, "safe_repr") and hasattr(p, '_safe_repr'):
         runner.bench_func('pprint_safe_repr', p._safe_repr,
                           printable, {}, None, 0)
-    runner.bench_func('pprint_pformat', p.pformat, printable)
+    if args.benchmark in (None, "pformat"):
+        runner.bench_func('pprint_pformat', p.pformat, printable)

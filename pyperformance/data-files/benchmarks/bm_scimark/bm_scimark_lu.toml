@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "scimark_lu"
+extra_opts = ["lu"]

@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "logging_format"
+extra_opts = ["format"]

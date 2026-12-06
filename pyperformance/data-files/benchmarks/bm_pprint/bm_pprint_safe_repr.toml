@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "pprint_safe_repr"
+extra_opts = ["safe_repr"]

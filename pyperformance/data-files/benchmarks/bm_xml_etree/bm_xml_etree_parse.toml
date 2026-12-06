@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "xml_etree_parse"
+extra_opts = ["parse"]

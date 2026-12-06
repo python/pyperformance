@@ -79,10 +79,22 @@ def benchmark(n):
     return dt
 
 
-if __name__ == "__main__":
-    runner = pyperf.Runner()
-    runner.metadata['description'] = "deepcopy benchmark"
 
-    runner.bench_time_func('deepcopy', benchmark)
-    runner.bench_time_func('deepcopy_reduce', benchmark_reduce)
-    runner.bench_time_func('deepcopy_memo', benchmark_memo)
+def add_cmdline_args(cmd, args):
+    if args.benchmark:
+        cmd.append(args.benchmark)
+
+
+if __name__ == "__main__":
+    runner = pyperf.Runner(add_cmdline_args=add_cmdline_args)
+    runner.metadata['description'] = "deepcopy benchmark"
+    runner.argparser.add_argument("benchmark", nargs='?',
+                                  choices=("deepcopy", "reduce", "memo"))
+    args = runner.parse_args()
+
+    if args.benchmark in (None, "deepcopy"):
+        runner.bench_time_func('deepcopy', benchmark)
+    if args.benchmark in (None, "reduce"):
+        runner.bench_time_func('deepcopy_reduce', benchmark_reduce)
+    if args.benchmark in (None, "memo"):
+        runner.bench_time_func('deepcopy_memo', benchmark_memo)

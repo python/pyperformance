@@ -255,23 +255,33 @@ def bench_b85_large(loops):
     return pyperf.perf_counter() - t0
 
 
+
+def add_cmdline_args(cmd, args):
+    if args.benchmark:
+        cmd.append(args.benchmark)
+
+
+BENCHMARKS = {
+    'base64_small': bench_b64_small,
+    'base64_large': bench_b64_large,
+    'urlsafe_base64_small': bench_urlsafe_b64_small,
+    'base32_small': bench_b32_small,
+    'base32_large': bench_b32_large,
+    'base16_small': bench_b16_small,
+    'base16_large': bench_b16_large,
+    'ascii85_small': bench_a85_small,
+    'ascii85_large': bench_a85_large,
+    'base85_small': bench_b85_small,
+    'base85_large': bench_b85_large,
+}
+
+
 if __name__ == "__main__":
-    runner = pyperf.Runner()
+    runner = pyperf.Runner(add_cmdline_args=add_cmdline_args)
     runner.metadata['description'] = "Benchmark base64 module encoding/decoding"
+    runner.argparser.add_argument("benchmark", nargs='?', choices=BENCHMARKS)
 
-    runner.bench_time_func('base64_small', bench_b64_small)
-    runner.bench_time_func('base64_large', bench_b64_large)
-
-    runner.bench_time_func('urlsafe_base64_small', bench_urlsafe_b64_small)
-
-    runner.bench_time_func('base32_small', bench_b32_small)
-    runner.bench_time_func('base32_large', bench_b32_large)
-
-    runner.bench_time_func('base16_small', bench_b16_small)
-    runner.bench_time_func('base16_large', bench_b16_large)
-
-    runner.bench_time_func('ascii85_small', bench_a85_small)
-    runner.bench_time_func('ascii85_large', bench_a85_large)
-
-    runner.bench_time_func('base85_small', bench_b85_small)
-    runner.bench_time_func('base85_large', bench_b85_large)
+    args = runner.parse_args()
+    for name, func in BENCHMARKS.items():
+        if args.benchmark in (None, name):
+            runner.bench_time_func(name, func)

@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "concurrent_imap_mp_pool"
+extra_opts = ["mp_pool"]

@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "genshi_text"
+extra_opts = ["text"]
