@@ -1,30 +1,46 @@
 Changelog
 =========
 
-Version 2.0.0 (unreleased)
+Version 2.0.0 (2026-12-06)
 --------------------------
 * Add support for Python 3.15 and drop 3.10
 * Add support for PyPy 3.12 (except the ``dask`` benchmark)
-* Bump tornado to 6.6 (fixes ``BufferError`` on PyPy)
-* Bump genshi to 0.7.12 (fixes ``TypeError`` on Python 3.15)
+* Add the ``btree`` and ``btree_gc_only`` benchmarks
+* Add the ``stdlib_startup`` benchmark, which imports all standard library
+  modules
+* Add the ``pickle_opt`` benchmark, which runs ``pickletools.optimize``
+* Enable the ``decimal_factorial`` and ``decimal_pi`` benchmarks, which were
+  added in 1.12.0 but never listed in the manifest (``decimal_factorial`` is
+  skipped on PyPy)
+* Enable the ``barnes_hut`` and ``yaml`` benchmarks, which were added in
+  1.12.0 and 1.14.0 but never listed in the manifest
+* Remove the ``unpack_sequence`` benchmark as its results are mostly noise
+* Fix the ``argparse`` and ``argparse_subparsers`` benchmarks, whose workloads
+  were swapped
+* ``asyncio_websockets``: disable compression and use the ``websockets.asyncio`` API
+* Bump tornado to 6.6 to fix ``BufferError`` on PyPy
+* Bump genshi to 0.7.12 to fix ``TypeError`` on Python 3.15
 * Bump the pinned dependencies of most benchmarks to current releases,
   including Django 5.2, SQLAlchemy 2.1, dulwich 1.2, SymPy 1.14, Mako 1.4,
-  docutils 0.22, sqlglot 30, websockets 17, Sphinx 9.0 and dask 2026.8.
+  docutils 0.22, sqlglot 30, websockets 17, Sphinx 9.0 and dask 2026.8
 * Port the SQLAlchemy benchmarks to the SQLAlchemy 2 API and drop the
   ``greenlet`` requirement
+* ``sqlalchemy_declarative``: use a new session per loop
 * ``mako``: use the pure Python implementation of ``markupsafe``, which Mako
   now requires
+* ``pickle``: use the ``_pickle`` accelerator on PyPy
+* ``fastapi``: fix ``httpx.PoolTimeout`` under load and failures when an HTTP
+  proxy is configured
 * Bump ``pyperf`` to 2.11.0 and ``psutil`` to 7.2.2
-* Remove the ``unpack_sequence`` benchmark: it runs for only a few nanoseconds
-  and its results are mostly noise
+* Remove the ``tomli`` dependency
 * Fix benchmark selection checking Python version requirements against the
   running interpreter instead of the target specified by ``--python``
-* Enable the ``decimal_factorial`` and ``decimal_pi`` benchmarks, which were
-  added in 1.12.0 but never listed in the manifest. ``decimal_factorial`` is
-  skipped on PyPy.
 * ``upload``, ``compile`` and ``compile_all``: authenticate to Codespeed
   with the new ``username`` and ``password_file`` options of the ``[upload]``
-  section.
+  section
+* ``compile``: add the ``tail_call_interp`` option to the ``[compile]`` section
+* ``compile``: fix the ``same_loops`` setting, which passed an invalid
+  ``--same_loops`` flag to ``pyperformance run``
 
 Version 1.14.0 (2026-02-07)
 ---------------------------

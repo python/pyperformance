@@ -24,6 +24,7 @@ async_tree_eager_memoization_tg	<local:async_tree>
 asyncio_tcp	<local>
 asyncio_tcp_ssl	<local:asyncio_tcp>
 asyncio_websockets	<local>
+barnes_hut	<local>
 base64	<local>
 bpe_tokeniser	<local>
 btree	<local>
@@ -72,6 +73,7 @@ pickle	<local>
 pickle_dict	<local:pickle>
 pickle_list	<local:pickle>
 pickle_pure_python	<local:pickle>
+pickle_opt	<local>
 pidigits	<local>
 pprint	<local>
 pyflate	<local>
@@ -105,6 +107,7 @@ unpickle_list	<local:pickle>
 unpickle_pure_python	<local:pickle>
 xdsl	<local>
 xml_etree	<local>
+yaml	<local>
 
 
 [group default]
