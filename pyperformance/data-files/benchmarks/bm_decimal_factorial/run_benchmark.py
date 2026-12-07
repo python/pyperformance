@@ -4,6 +4,7 @@ Calculate `factorial` using the decimal module.
 - 2024-06-14: Michael Droettboom copied this from
   Modules/_decimal/tests/bench.py in the CPython source and adapted to use
   pyperf.
+- 2026-12-01: Sergey B Kirpichev, use sys.set_int_max_str_digits(0).
 """
 
 # Original copyright notice in CPython source:
@@ -15,6 +16,7 @@ Calculate `factorial` using the decimal module.
 
 
 import decimal
+import sys
 
 
 import pyperf
@@ -38,11 +40,12 @@ def bench_decimal_factorial():
     c.Emin = decimal.MIN_EMIN
 
     for n in [10000, 100000]:
-        # C version of decimal
         _ = factorial(decimal.Decimal(n), 0)
 
 
 if __name__ == "__main__":
+    sys.set_int_max_str_digits(0)
+
     runner = pyperf.Runner()
     runner.metadata["description"] = "decimal_factorial benchmark"
 

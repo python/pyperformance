@@ -39,6 +39,8 @@ chaos	<local>
 comprehensions	<local>
 crypto_pyaes	<local>
 dask	<local>
+decimal_factorial	<local>
+decimal_pi	<local>
 deepcopy	<local>
 deltablue	<local>
 django_template	<local>
@@ -98,7 +100,6 @@ telco	<local>
 tomli_loads	<local>
 tornado_http	<local>
 typing_runtime_protocols	<local>
-unpack_sequence	<local>
 unpickle	<local:pickle>
 unpickle_list	<local:pickle>
 unpickle_pure_python	<local:pickle>

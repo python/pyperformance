@@ -109,6 +109,11 @@ environment =
 executable =
 project =
 
+# Credentials, if the Codespeed website does not accept anonymous uploads.
+# The password is read from password_file.
+username =
+password_file =
+
 
 [compile_all]
 # List of CPython Git branches

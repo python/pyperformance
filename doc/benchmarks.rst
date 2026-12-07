@@ -169,6 +169,26 @@ See `pyaes <https://github.com/ricmoo/pyaes>`_: A pure-Python implementation of
 the AES block cipher algorithm and the common modes of operation (CBC, CFB,
 CTR, ECB and OFB).
 
+decimal_factorial
+-----------------
+
+Compute ``10000!`` and ``100000!`` exactly with the ``decimal`` module, using
+binary splitting.
+
+This benchmark is skipped on PyPy, where the pure-Python ``decimal`` module
+hangs at this precision (see `pypy/pypy#5814
+<https://github.com/pypy/pypy/issues/5814>`_).
+
+decimal_pi
+----------
+
+Compute ``pi`` with the ``decimal`` module at context precisions of 9 and 19
+digits.
+
+This measures the speed of many operations on small ``Decimal`` values.
+See also the ``pidigits`` benchmark, which does a similar computation
+with ``int``.
+
 deepcopy
 --------
 
@@ -711,18 +731,6 @@ tornado_http
 Benchmark HTTP server of the ``tornado`` module
 
 See the `Tornado project <http://www.tornadoweb.org/>`_.
-
-
-unpack_sequence
----------------
-
-Microbenchmark for unpacking lists and tuples.
-
-Pseudo-code::
-
-    a, b, c, d, e, f, g, h, i, j = to_unpack
-
-where ``to_unpack`` is ``tuple(range(10))`` or ``list(range(10))``.
 
 
 xml_etree
