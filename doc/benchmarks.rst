@@ -109,13 +109,19 @@ Benchmark a pure-Python implementation of a B-tree data structure.  The tree
 is created with a relatively large number of nodes (default is 200,000).  This
 attempts to simulate an application that operates on a large number of objects
 in memory (at least, large compared to other benchmarks currently in this
-suite). There are two variations of this benchmark: `btree` records the time to
-create the B-tree, run `gc.collect()` and then do some operations on it; the
-`btree_gc_only` variant records only the time to run `gc.collect()` and it
-skips the operations after creation.
+suite). `btree` records the time to create the B-tree, run `gc.collect()` and
+then do some operations on it. `btree_gc_only` records only the time to run
+`gc.collect()` and skips the operations after creation.
 
 Note that this benchmark does not create any reference cycles that the garbage
 collector will need to break to free memory.
+
+``btree_gc_only_frozen`` freezes the startup heap before creating a tree with
+100,000 records. An ordinary holder references a frozen anchor during the
+measured full collection. Workers unfreeze any startup objects before this
+setup; in-process runs require an empty permanent generation. Preparation,
+construction, freezing, and unfreezing are outside timing. This variant runs
+only on CPython.
 
 
 chameleon
@@ -268,6 +274,39 @@ Create 100,000 point objects which compute ``math.cos()``, ``math.sin()`` and
 .. versionchanged:: 0.5.5
    Use ``__slots__`` on the Point class to focus the benchmark on float rather
    than testing performance of class attributes.
+
+
+gc_collect_self_lists
+---------------------
+
+Collect 500,000 independent one-element lists that each contain themselves.
+The lists remain rooted until automatic GC is disabled, then only the explicit
+full collection is timed. Construction and checks are outside timing. PyPy may
+still run minor collections while automatic major collections and finalizers
+are disabled.
+
+
+gc_resurrection_partial
+-----------------------
+
+Collect 100,000 self-referential lists while one finalizer retains half of
+them. Timing includes the collections needed to reclaim the other half,
+including a second collection if an older collector defers all garbage after
+resurrection. Setup, validation, and cleanup of rescued objects are outside
+timing. This CPython-only benchmark verifies the reclamation counts.
+
+
+gc_tuple_survivors
+------------------
+
+Retain 100,000 fresh tuples containing 16 ``None`` items each and time
+``gc.collect(0)``. Construction and cleanup are outside timing.
+
+On GIL-enabled CPython, the retained root is aged before the tuples are created,
+and the young-generation collection can untrack the tuples. Free-threaded
+CPython scans the full GC heap for this call. PyPy also performs a full
+collection and may reclaim construction temporaries, so those results have a
+broader scope than the GIL-enabled CPython result.
 
 
 genshi
