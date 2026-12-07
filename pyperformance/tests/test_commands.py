@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import os.path
 import shutil
@@ -8,7 +10,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pyperformance
-from pyperformance import _pythoninfo, cli, tests
+from pyperformance import _pythoninfo, cli, commands, tests
+from pyperformance._benchmark_metadata import _resolve_value
 
 
 class BenchmarkSelectionTests(unittest.TestCase):
@@ -31,13 +34,23 @@ class BenchmarkSelectionTests(unittest.TestCase):
         get_info.assert_called_once_with("target-python")
         self.assertEqual([bench.name for bench in benchmarks], ["async_tree_eager"])
 
-    def test_unsupported_implementation(self):
+    def test_implementation_metadata(self):
+        """Normalize names and reject an empty allowlist."""
+        field = "python_implementations"
+        self.assertEqual(_resolve_value(field, ["CPython"], ""), ["cpython"])
+        with self.assertRaises(ValueError):
+            _resolve_value(field, [], "")
+
+    def test_implementation_compatibility(self):
+        """Apply implementation restrictions and report allowlist exclusions."""
+        frozen = "btree_gc_only_frozen"
         options = SimpleNamespace(
-            benchmarks="dask,nbody", manifest=None, python="target-python"
+            benchmarks=f"dask,nbody,{frozen},gc_collect_self_lists", manifest=None
         )
         for implementation, expected in [
-            ("cpython", ["dask", "nbody"]),
-            ("pypy", ["nbody"]),
+            ("cpython", [frozen, "dask", "gc_collect_self_lists", "nbody"]),
+            ("pypy", ["gc_collect_self_lists", "nbody"]),
+            ("new_python", ["dask", "gc_collect_self_lists", "nbody"]),
         ]:
             info = SimpleNamespace(
                 sys=SimpleNamespace(
@@ -47,10 +60,39 @@ class BenchmarkSelectionTests(unittest.TestCase):
             )
             with (
                 self.subTest(implementation),
-                mock.patch.object(_pythoninfo, "get_info", return_value=info),
+                mock.patch.object(_pythoninfo, "get_info", side_effect=AssertionError),
+                contextlib.redirect_stderr(io.StringIO()) as stderr,
             ):
-                benchmarks = cli._benchmarks_from_options(options)
+                benchmarks = cli._benchmarks_from_options(options, info)
                 self.assertEqual(sorted(bench.name for bench in benchmarks), expected)
+                notice = ""
+                if implementation != "cpython":
+                    notice = f"Skipping {frozen}: target implementation {implementation} is not supported (supported: cpython)\n"
+                self.assertEqual(stderr.getvalue(), notice)
+
+    def test_empty_run(self):
+        """Reject an empty run before preparing environments."""
+        with (
+            mock.patch("pyperformance.run.run_benchmarks") as run,
+            contextlib.redirect_stdout(io.StringIO()) as stdout,
+            self.assertRaises(SystemExit) as error,
+        ):
+            commands.cmd_run(SimpleNamespace(output=None, python=sys.executable), [])
+        self.assertEqual(error.exception.code, 1)
+        self.assertIn("ERROR: No benchmark was run", stdout.getvalue())
+        run.assert_not_called()
+
+    def test_explicit_venv(self):
+        """Select for the interpreter used to create an explicit venv."""
+        options = SimpleNamespace(action="venv", venv="/explicit", venv_action="create")
+        with (
+            mock.patch.object(cli, "is_installed", return_value=True),
+            mock.patch.object(cli, "parse_args", return_value=(None, options)),
+            mock.patch.object(cli, "_benchmarks_from_options") as select,
+            mock.patch.object(cli, "cmd_venv_create"),
+        ):
+            cli._main()
+        select.assert_called_once_with(options, sys.executable)
 
 
 class FullStackTests(tests.Functional, unittest.TestCase):
