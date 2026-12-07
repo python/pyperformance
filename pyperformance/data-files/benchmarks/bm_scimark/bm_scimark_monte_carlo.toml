@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "scimark_monte_carlo"
+extra_opts = ["monte_carlo"]

@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "base85_large"
+extra_opts = ["base85_large"]

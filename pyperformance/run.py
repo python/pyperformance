@@ -57,10 +57,16 @@ def get_loops_from_file(filename):
 
     loops = {}
     for benchmark in data["benchmarks"]:
-        metadata = benchmark.get("metadata", data["metadata"])
-        name = metadata["name"]
-        if name.endswith("_none"):
-            name = name[: -len("_none")]
+        # The suite metadata holds what all benchmarks share.  Look the loops
+        # up by the manifest entry that produced the result, which is what
+        # run_benchmarks() uses; older files only have the result name.
+        metadata = dict(data.get("metadata", {}))
+        metadata.update(benchmark.get("metadata", {}))
+        name = metadata.get("pyperformance_benchmark")
+        if not name:
+            name = metadata["name"]
+            if name.endswith("_none"):
+                name = name[: -len("_none")]
         if "loops" in metadata:
             loops[name] = metadata["loops"]
 
@@ -147,7 +153,12 @@ def run_benchmarks(should_run, python, options):
             version = pyperformance.__version__
             for res in results:
                 res.update_metadata(
-                    {"performance_version": version, "tags": bench.tags}
+                    {
+                        "performance_version": version,
+                        "tags": bench.tags,
+                        # the manifest entry, used by --same-loops
+                        "pyperformance_benchmark": bench.name,
+                    }
                 )
 
                 if dest_suite is not None:
@@ -160,6 +171,11 @@ def run_benchmarks(should_run, python, options):
         if name in loops:
             pyperf_opts = [*base_pyperf_opts, f"--loops={loops[name]}"]
         else:
+            if loops:
+                print(
+                    f"WARNING: {name} is not in the --same-loops file: "
+                    "calibrating its loops"
+                )
             pyperf_opts = base_pyperf_opts
 
         bench_venv, bench_runid = benchmarks.get(bench)

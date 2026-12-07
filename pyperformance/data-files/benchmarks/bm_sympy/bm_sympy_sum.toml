@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "sympy_sum"
+extra_opts = ["sum"]

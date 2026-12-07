@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "pprint_pformat"
+extra_opts = ["pformat"]

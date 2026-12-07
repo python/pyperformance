@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "scimark_sparse_mat_mult"
+extra_opts = ["sparse_mat_mult"]

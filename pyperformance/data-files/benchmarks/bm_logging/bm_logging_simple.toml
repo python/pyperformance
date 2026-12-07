@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "logging_simple"
+extra_opts = ["simple"]

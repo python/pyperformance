@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "base32_large"
+extra_opts = ["base32_large"]

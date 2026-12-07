@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "ascii85_large"
+extra_opts = ["ascii85_large"]

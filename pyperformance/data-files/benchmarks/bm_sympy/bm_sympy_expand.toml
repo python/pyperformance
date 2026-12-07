@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "sympy_expand"
+extra_opts = ["expand"]

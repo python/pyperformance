@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "xml_etree_process"
+extra_opts = ["process"]

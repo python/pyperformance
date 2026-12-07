@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "deepcopy_reduce"
+extra_opts = ["reduce"]

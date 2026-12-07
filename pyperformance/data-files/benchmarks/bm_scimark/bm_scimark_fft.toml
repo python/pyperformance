@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "scimark_fft"
+extra_opts = ["fft"]

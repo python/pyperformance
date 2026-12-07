@@ -1,3 +1,5 @@
+import collections
+import json
 import os
 import os.path
 import shutil
@@ -8,7 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pyperformance
-from pyperformance import _pythoninfo, cli, tests
+from pyperformance import _pythoninfo, cli, run, tests
 
 
 class BenchmarkSelectionTests(unittest.TestCase):
@@ -206,10 +208,32 @@ class FullStackTests(tests.Functional, unittest.TestCase):
             filename,
             capture=None,
         )
+        self.check_same_loops(filename)
 
         # Display slowest benchmarks
         # XXX Capture and check the output.
         self.run_module("pyperf", "slowest", filename)
+
+    def check_same_loops(self, filename):
+        # Passing the results to --same-loops must pin every benchmark:
+        # each manifest entry has to produce exactly one result, recorded
+        # under its own name, or run_benchmarks() recalibrates it.
+        with open(filename) as f:
+            data = json.load(f)
+        produced = collections.Counter(
+            bench.get("metadata", {}).get("pyperformance_benchmark")
+            for bench in data["benchmarks"]
+        )
+        multiple = sorted(name for name, n in produced.items() if n > 1)
+        self.assertEqual(multiple, [], "entries reporting several results")
+
+        options = SimpleNamespace(
+            benchmarks="all", manifest=None, python=self._venv_python
+        )
+        expected = {bench.name for bench in cli._benchmarks_from_options(options)}
+        loops = run.get_loops_from_file(filename)
+        self.assertEqual(sorted(expected - loops.keys()), [], "not pinned")
+        self.assertEqual(sorted(loops.keys() - expected), [], "unexpected")
 
     def test_run_test_benchmarks(self):
         # Run the benchmarks that exist only for testing
@@ -226,6 +250,20 @@ class FullStackTests(tests.Functional, unittest.TestCase):
             filename,
             capture=None,
         )
+
+        # Running again with --same-loops reuses the loops of every benchmark
+        stdout = self.run_pyperformance(
+            "run",
+            "--manifest",
+            os.path.join(tests.DATA_DIR, "MANIFEST"),
+            "-b",
+            "all",
+            "--same-loops",
+            filename,
+            "-o",
+            self.resolve_tmp("bench-test-same-loops.json"),
+        )
+        self.assertNotIn("is not in the --same-loops file", stdout)
 
     def test_run_with_hook(self):
         # We expect this to fail, since pystats requires a special build of Python

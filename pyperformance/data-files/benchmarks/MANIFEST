@@ -24,11 +24,22 @@ async_tree_eager_memoization_tg	<local:async_tree>
 asyncio_tcp	<local>
 asyncio_tcp_ssl	<local:asyncio_tcp>
 asyncio_websockets	<local>
-base64	<local>
+base64_small	<local:base64>
+base64_large	<local:base64>
+urlsafe_base64_small	<local:base64>
+base32_small	<local:base64>
+base32_large	<local:base64>
+base16_small	<local:base64>
+base16_large	<local:base64>
+ascii85_small	<local:base64>
+ascii85_large	<local:base64>
+base85_small	<local:base64>
+base85_large	<local:base64>
 bpe_tokeniser	<local>
 btree	<local>
 btree_gc_only	<local:btree>
-concurrent_imap	<local>
+concurrent_imap_mp_pool	<local:concurrent_imap>
+concurrent_imap_thread_pool	<local:concurrent_imap>
 coroutines	<local>
 coverage	<local>
 gc_traversal	<local>
@@ -41,7 +52,9 @@ crypto_pyaes	<local>
 dask	<local>
 decimal_factorial	<local>
 decimal_pi	<local>
-deepcopy	<local>
+deepcopy	<local:deepcopy>
+deepcopy_reduce	<local:deepcopy>
+deepcopy_memo	<local:deepcopy>
 deltablue	<local>
 django_template	<local>
 dulwich_log	<local>
@@ -49,7 +62,8 @@ docutils	<local>
 fannkuch	<local>
 fastapi	<local>
 float	<local>
-genshi	<local>
+genshi_text	<local:genshi>
+genshi_xml	<local:genshi>
 go	<local>
 hexiom	<local>
 # FIXME: this benchmark fails with:
@@ -58,7 +72,9 @@ hexiom	<local>
 html5lib	<local>
 json_dumps	<local>
 json_loads	<local>
-logging	<local>
+logging_format	<local:logging>
+logging_silent	<local:logging>
+logging_simple	<local:logging>
 mako	<local>
 mdp	<local>
 meteor_contest	<local>
@@ -73,7 +89,8 @@ pickle_dict	<local:pickle>
 pickle_list	<local:pickle>
 pickle_pure_python	<local:pickle>
 pidigits	<local>
-pprint	<local>
+pprint_safe_repr	<local:pprint>
+pprint_pformat	<local:pprint>
 pyflate	<local>
 python_startup	<local>
 python_startup_no_site	<local:python_startup>
@@ -84,7 +101,11 @@ regex_effbot	<local>
 regex_v8	<local>
 richards	<local>
 richards_super	<local>
-scimark	<local>
+scimark_fft	<local:scimark>
+scimark_lu	<local:scimark>
+scimark_monte_carlo	<local:scimark>
+scimark_sor	<local:scimark>
+scimark_sparse_mat_mult	<local:scimark>
 spectral_norm	<local>
 sphinx	<local>
 sqlalchemy_declarative	<local>
@@ -95,7 +116,10 @@ sqlglot_v2_transpile	<local:sqlglot_v2>
 sqlglot_v2_optimize	<local:sqlglot_v2>
 sqlite_synth	<local>
 stdlib_startup	<local>
-sympy	<local>
+sympy_expand	<local:sympy>
+sympy_integrate	<local:sympy>
+sympy_str	<local:sympy>
+sympy_sum	<local:sympy>
 telco	<local>
 tomli_loads	<local>
 tornado_http	<local>
@@ -104,7 +128,10 @@ unpickle	<local:pickle>
 unpickle_list	<local:pickle>
 unpickle_pure_python	<local:pickle>
 xdsl	<local>
-xml_etree	<local>
+xml_etree_generate	<local:xml_etree>
+xml_etree_iterparse	<local:xml_etree>
+xml_etree_parse	<local:xml_etree>
+xml_etree_process	<local:xml_etree>
 
 
 [group default]
@@ -115,3 +142,52 @@ xml_etree	<local>
 [group apps]
 [group math]
 [group template]
+
+[group base64]
+base64_small
+base64_large
+urlsafe_base64_small
+base32_small
+base32_large
+base16_small
+base16_large
+ascii85_small
+ascii85_large
+base85_small
+base85_large
+
+[group concurrent_imap]
+concurrent_imap_mp_pool
+concurrent_imap_thread_pool
+
+[group genshi]
+genshi_text
+genshi_xml
+
+[group logging]
+logging_format
+logging_silent
+logging_simple
+
+[group pprint]
+pprint_safe_repr
+pprint_pformat
+
+[group scimark]
+scimark_fft
+scimark_lu
+scimark_monte_carlo
+scimark_sor
+scimark_sparse_mat_mult
+
+[group sympy]
+sympy_expand
+sympy_integrate
+sympy_str
+sympy_sum
+
+[group xml_etree]
+xml_etree_generate
+xml_etree_iterparse
+xml_etree_parse
+xml_etree_process

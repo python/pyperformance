@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "deepcopy_memo"
+extra_opts = ["memo"]

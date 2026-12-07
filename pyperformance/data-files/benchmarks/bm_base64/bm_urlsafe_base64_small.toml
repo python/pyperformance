@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "urlsafe_base64_small"
+extra_opts = ["urlsafe_base64_small"]
