@@ -4,7 +4,7 @@ Changelog
 Version 2.0.0 (unreleased)
 --------------------------
 * Add support for Python 3.15 and drop 3.10
-* Add support for PyPy 3.12 (except the ``dask`` benchmark)
+* Add support for PyPy 3.12 (except the ``dask`` benchmark) and drop 3.11
 * Bump tornado to 6.6 (fixes ``BufferError`` on PyPy)
 * Bump genshi to 0.7.12 (fixes ``TypeError`` on Python 3.15)
 * Bump the pinned dependencies of most benchmarks to current releases,
@@ -19,6 +19,12 @@ Version 2.0.0 (unreleased)
   and its results are mostly noise
 * Fix benchmark selection checking Python version requirements against the
   running interpreter instead of the target specified by ``--python``
+* Enable the ``decimal_factorial`` and ``decimal_pi`` benchmarks, which were
+  added in 1.12.0 but never listed in the manifest. ``decimal_factorial`` is
+  skipped on PyPy.
+* ``upload``, ``compile`` and ``compile_all``: authenticate to Codespeed
+  with the new ``username`` and ``password_file`` options of the ``[upload]``
+  section.
 * Add opt-in ``io`` benchmark group with the ``io_whole_file`` benchmark
   (cached reads and writes, plus uncached reads)
 
