@@ -3,6 +3,8 @@ Changelog
 
 Version 2.0.0 (unreleased)
 --------------------------
+* Fix a division by zero in ``compare`` when both benchmarks have constant
+  samples with different means.
 * Add support for Python 3.15 and drop 3.10
 * Add support for PyPy 3.12 (except the ``dask`` benchmark) and drop 3.11
 * Bump tornado to 6.6 (fixes ``BufferError`` on PyPy)
