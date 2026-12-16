@@ -25,6 +25,8 @@ Version 2.0.0 (unreleased)
 * ``upload``, ``compile`` and ``compile_all``: authenticate to Codespeed
   with the new ``username`` and ``password_file`` options of the ``[upload]``
   section.
+* Add opt-in ``io`` benchmark group with the ``io_whole_file`` benchmark
+  (cached reads and writes, plus uncached reads)
 
 Version 1.14.0 (2026-02-07)
 ---------------------------
