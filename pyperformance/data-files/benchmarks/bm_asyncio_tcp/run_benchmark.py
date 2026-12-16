@@ -53,7 +53,8 @@ async def main(use_ssl: bool) -> None:
         reader, writer = await asyncio.open_connection(host, port, ssl=client_context)
         data_len = 0
         while True:
-            data = await reader.read(CHUNK_SIZE)
+            async with asyncio.timeout(5*60):
+                data = await reader.read(CHUNK_SIZE)
             if not data:
                 break
             data_len += len(data)
