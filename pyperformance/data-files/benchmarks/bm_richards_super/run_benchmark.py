@@ -384,6 +384,8 @@ class Richards:
 
     def run(self, iterations):
         for i in range(iterations):
+            taskWorkArea.taskList = None
+            taskWorkArea.taskTab = [None] * TASKTABSIZE
             taskWorkArea.holdCount = 0
             taskWorkArea.qpktCount = 0
 
