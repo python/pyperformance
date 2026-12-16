@@ -386,6 +386,7 @@ class Richards:
         for i in range(iterations):
             taskWorkArea.holdCount = 0
             taskWorkArea.qpktCount = 0
+            taskWorkArea.taskList = None
 
             IdleTask(I_IDLE, 1, 10000, TaskState().running(), IdleTaskRec())
 
