@@ -1,0 +1,3 @@
+[tool.pyperformance]
+name = "gc_tuple_survivors"
+runscript = "run_tuple_survivors_benchmark.py"
