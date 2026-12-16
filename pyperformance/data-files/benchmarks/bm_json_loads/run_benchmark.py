@@ -1,12 +1,14 @@
 
 """Script for testing the performance of json parsing and serialization.
 
-This will dump/load several real world-representative objects a few
-thousand times. The methodology below was chosen for was chosen to be similar
-to real-world scenarios which operate on single objects at a time.
+The sequential benchmark loads representative objects one at a time. The
+threaded benchmark distributes batches of those independent objects across
+worker threads.
 """
 
 # Python imports
+from concurrent.futures import ThreadPoolExecutor
+from itertools import repeat
 import json
 import random
 import sys
@@ -68,6 +70,9 @@ def mutate_dict(orig_dict, random_source):
 random_source = random.Random(5)  # Fixed seed.
 DICT_GROUP = [mutate_dict(DICT, random_source) for _ in range(3)]
 
+THREAD_BATCHES = 64
+THREAD_COUNTS = (2, 4)
+
 
 def bench_json_loads(objs):
     for obj in objs:
@@ -94,9 +99,20 @@ def bench_json_loads(objs):
         json.loads(obj)
 
 
+def bench_json_loads_batch(objs):
+    for _ in range(THREAD_BATCHES):
+        bench_json_loads(objs)
+
+
+def bench_json_loads_threaded(objs, workers):
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        for _ in executor.map(bench_json_loads, repeat(objs, THREAD_BATCHES)):
+            pass
+
+
 if __name__ == "__main__":
     runner = pyperf.Runner()
-    runner.metadata['description'] = "Benchmark json.loads()"
+    runner.metadata['description'] = "Benchmark sequential and threaded json.loads()"
 
     json_dict = json.dumps(DICT)
     json_tuple = json.dumps(TUPLE)
@@ -104,3 +120,11 @@ if __name__ == "__main__":
     objs = (json_dict, json_tuple, json_dict_group)
 
     runner.bench_func('json_loads', bench_json_loads, objs, inner_loops=20)
+    runner.bench_func('json_loads_batch_sequential', bench_json_loads_batch, objs)
+    for workers in THREAD_COUNTS:
+        runner.bench_func(
+            f'json_loads_threaded_{workers}',
+            bench_json_loads_threaded,
+            objs,
+            workers,
+        )
