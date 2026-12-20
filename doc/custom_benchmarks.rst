@@ -329,6 +329,7 @@ field                            type  R   B   F
 ================================ ===== === === ===
 tool.name                        str   X       X
 tool.tags                        [str]     X
+tool.python_implementations      [str]     X
 tool.extra_opts                  [str]     X
 tool.unsupported_implementations [str]     X
 tool.inherits                    file
@@ -341,6 +342,11 @@ tool.datadir                     file      X
 "F": inferred from filename
 
 * tags: optional list of names to group benchmarks
+* python_implementations: optional nonempty list of supported names from
+  ``sys.implementation.name``, such as ``["cpython"]``. Names are normalized
+  to lowercase. Omitting this field allows every implementation unless the
+  inherited metadata restricts it. A supplied list replaces the inherited list.
+  When both implementation fields are supplied, both restrictions apply.
 * extra_opts: optional list of args to pass to ``tool.runscript``
 * unsupported_implementations: optional list of Python implementations
   (``sys.implementation.name``, e.g. ``"pypy"``) on which the benchmark

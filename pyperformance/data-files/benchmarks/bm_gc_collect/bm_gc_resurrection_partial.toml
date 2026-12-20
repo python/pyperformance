@@ -1,0 +1,4 @@
+[tool.pyperformance]
+name = "gc_resurrection_partial"
+python_implementations = ["cpython"]
+runscript = "run_resurrection_benchmark.py"
