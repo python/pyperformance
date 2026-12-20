@@ -109,8 +109,6 @@ xml_etree	<local>
 
 
 [group default]
-# I/O benchmarks are opt-in: run them with "-b io".
--io_whole_file
 [group asyncio]
 [group startup]
 [group regex]
