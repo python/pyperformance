@@ -167,6 +167,11 @@ def significant_msg(base, changed):
     # are automatically considered insignificant. This helps present
     # a clear picture to the user.
     if abs(avg_base - avg_changed) > (avg_base + avg_changed) * 0.01:
+        # Constant samples (e.g. repeated memory measurements) have no
+        # standard error, so the t statistic is undefined.
+        if base.stdev() == 0 and changed.stdev() == 0:
+            return "Significance unavailable (zero variance)"
+
         base_times = base.get_values()
         changed_times = changed.get_values()
 

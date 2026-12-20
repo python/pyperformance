@@ -25,6 +25,8 @@ Version 2.0.0 (unreleased)
 * ``upload``, ``compile`` and ``compile_all``: authenticate to Codespeed
   with the new ``username`` and ``password_file`` options of the ``[upload]``
   section.
+* Fix a division by zero in ``compare`` when both benchmarks have constant
+  samples with different means.
 
 Version 1.14.0 (2026-02-07)
 ---------------------------

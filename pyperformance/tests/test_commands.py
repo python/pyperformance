@@ -7,6 +7,8 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+import pyperf
+
 import pyperformance
 from pyperformance import _pythoninfo, cli, tests
 
@@ -492,6 +494,20 @@ class FullStackTests(tests.Functional, unittest.TestCase):
             7896.0 KiB -> 7900.0 KiB: 1.00x larger
         """).lstrip(),
         )
+
+    def test_compare_constant_samples(self):
+        metadata = {"name": "memory", "performance_version": "0.2", "unit": "byte"}
+        base = self.resolve_tmp("base.json", unique=True)
+        changed = self.resolve_tmp("changed.json", unique=True)
+        for filename, size in ((base, 4096), (changed, 8192)):
+            run = pyperf.Run([size, size], metadata=metadata)
+            pyperf.Benchmark([run]).dump(filename)
+
+        for style in ("normal", "table"):
+            with self.subTest(style=style):
+                stdout = self.run_pyperformance("compare", base, changed, "-O", style)
+                self.assertIn("2.00x larger", stdout)
+                self.assertIn("Significance unavailable (zero variance)", stdout)
 
     def test_compare_csv(self):
         expected = textwrap.dedent("""
