@@ -15,6 +15,10 @@ DEFAULT_MANIFEST = os.path.join(DEFAULTS_DIR, "MANIFEST")
 BENCH_COLUMNS = ("name", "metafile")
 BENCH_HEADER = "\t".join(BENCH_COLUMNS)
 
+# Benchmarks with one of these tags are left out of the "all" and "default"
+# groups: they only run when selected by tag or by name.
+OPT_IN_TAGS = frozenset({"io"})
+
 
 def load_manifest(filename, *, resolve=None):
     if not filename:
@@ -207,10 +211,10 @@ class BenchmarksManifest:
 
     def resolve_group(self, name, *, fail=True):
         if name == "all":
-            benchmarks = self._byname.values()
+            benchmarks = _without_opt_in(self._byname.values())
         elif name == "default":
             if "default" not in self._raw_groups:
-                benchmarks = self._byname.values()
+                benchmarks = _without_opt_in(self._byname.values())
             else:
                 groups = self._resolve_groups()
                 benchmarks = groups.get(name)
@@ -366,6 +370,14 @@ def _parse_group_section(lines):
         yield op, name
 
 
+def _without_opt_in(benchmarks):
+    return [
+        bench
+        for bench in benchmarks
+        if OPT_IN_TAGS.isdisjoint(getattr(bench, "tags", ()))
+    ]
+
+
 def _get_tags(benchmarks):
     # Fill in groups from benchmark tags.
     tags = {}
@@ -382,7 +394,7 @@ def _resolve_groups(rawgroups, byname):
     benchmarks = set(byname.values())
     tags = None
     groups = {
-        "all": list(benchmarks),
+        "all": _without_opt_in(benchmarks),
     }
     unresolved = {}
     for groupname, entries in rawgroups.items():
@@ -390,7 +402,7 @@ def _resolve_groups(rawgroups, byname):
             continue
         if not entries:
             if groupname == "default":
-                groups[groupname] = list(benchmarks)
+                groups[groupname] = _without_opt_in(benchmarks)
             else:
                 if tags is None:
                     tags = _get_tags(benchmarks)
@@ -401,7 +413,7 @@ def _resolve_groups(rawgroups, byname):
         for op, name in entries:
             if op == "+":
                 if name == "<all>":
-                    names.update(byname)
+                    names.update(b.name for b in _without_opt_in(byname.values()))
                 elif name in byname or name in rawgroups:
                     names.add(name)
             elif op == "-":

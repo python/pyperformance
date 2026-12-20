@@ -132,6 +132,9 @@ then the set of all tags of the known benchmarks is treated as "groups".
 A group named "all" as also automatically added which has all known
 benchmarks in it.
 
+Benchmarks tagged "io" are opt-in: they are left out of "all" and of the
+automatic "default" group, and only run when selected by tag or by name.
+
 Benchmarks can be excluded from a group by using a ``-`` (minus) prefix.
 Any benchmark alraedy in the list (at that point) that matches will be
 dropped from the list.  If the first entry in the section is an
