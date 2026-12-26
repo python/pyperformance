@@ -25,6 +25,8 @@ Version 2.0.0 (unreleased)
 * ``upload``, ``compile`` and ``compile_all``: authenticate to Codespeed
   with the new ``username`` and ``password_file`` options of the ``[upload]``
   section.
+* Fix a division by zero in ``compare`` when both benchmarks have constant
+  samples with different means.
 * Add the ``io`` benchmark group with the ``io_whole_file`` benchmark.
   Benchmarks tagged ``io`` are opt-in: they are not part of the ``all`` and
   ``default`` groups, use ``-b io`` to run them.

@@ -35,8 +35,9 @@ async def main() -> None:
     global stop
     t0 = pyperf.perf_counter()
     stop = asyncio.Event()
-    async with serve(handler, "", 8001, compression=None):
-        async with connect("ws://localhost:8001", compression=None) as ws:
+    async with serve(handler, "127.0.0.1", 0, compression=None) as server:
+        port = server.sockets[0].getsockname()[1]
+        async with connect(f"ws://127.0.0.1:{port}", compression=None) as ws:
             await asyncio.gather(*[send(ws) for _ in range(100)])
         await stop.wait()
     return pyperf.perf_counter() - t0
