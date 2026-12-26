@@ -8,4 +8,3 @@ dynamic = ["version"]
 [tool.pyperformance]
 name = "decimal_factorial"
 tags = "decimal"
-unsupported_implementations = ["pypy"]  # pypy/pypy#5814
