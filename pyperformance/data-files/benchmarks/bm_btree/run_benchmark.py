@@ -17,6 +17,9 @@ import pyperf
 # processing on them.
 NUM_NODES = 200_000
 
+# Keep the additional frozen heap case smaller than the existing B-tree cases.
+FROZEN_NUM_NODES = 100_000
+
 # Fraction of tree to re-create after initial creation.  Set to zero to
 # disable re-creation.
 RECREATE_FRACTION = 0.2
@@ -384,6 +387,76 @@ def run_once(gc_only, records):
         return gc_total_time
 
 
+def run_frozen_bench(loops, owned_worker=False):
+    """Time full collections of trees created after freezing the startup heap.
+
+    loops: Number of trees and measured collections.
+    owned_worker: Whether this pyperf worker may unfreeze its startup heap.
+    Return: Total collection wall time in seconds, excluding setup and checks.
+    Other callers require an empty permanent generation. Unfreezes the heap
+    and restores the caller's automatic GC state on return or failure.
+    """
+    if not all(hasattr(gc, name) for name in ("freeze", "unfreeze", "get_freeze_count")):
+        raise RuntimeError("benchmark requires the GC freeze API")
+    if not owned_worker and gc.get_freeze_count():
+        raise RuntimeError("benchmark requires an empty permanent generation")
+    get_debug = getattr(gc, "get_debug", None)
+    if get_debug is not None and get_debug():
+        raise RuntimeError("benchmark requires GC debug flags to be disabled")
+
+    was_enabled = gc.isenabled()
+    must_unfreeze = False
+    total_time = 0.0
+    try:
+        if owned_worker:
+            gc.disable()
+            gc.unfreeze()
+        gc.enable()
+        gc.collect()
+        if gc.garbage:
+            raise RuntimeError("benchmark starts with uncollectable garbage")
+        anchor = []
+        if not gc.is_tracked(anchor):
+            raise RuntimeError("frozen anchor is not tracked")
+        # An interrupted freeze may already have moved objects.
+        must_unfreeze = True
+        gc.freeze()
+        if gc.get_freeze_count() == 0:
+            raise RuntimeError("freeze did not populate the permanent generation")
+
+        # The new holder gives the ordinary heap a reference to a frozen object.
+        holder = [anchor]
+        records = list(make_records(FROZEN_NUM_NODES))
+        for _ in range(loops):
+            gc.enable()
+            random.seed(RANDOM_SEED)
+            tree = make_tree(FROZEN_NUM_NODES, records)
+            gc.disable()
+            started = pyperf.perf_counter()
+            collected = gc.collect()
+            total_time += pyperf.perf_counter() - started
+
+            if collected is not None and collected != 0:
+                raise RuntimeError(f"live-tree collection reclaimed {collected} objects")
+            if len(tree) != FROZEN_NUM_NODES:
+                raise RuntimeError("collection changed the tree size")
+            if holder[0] is not anchor or not gc.is_tracked(holder) or not gc.is_tracked(anchor):
+                raise RuntimeError("collection changed the frozen anchor or its holder")
+            if gc.get_freeze_count() == 0 or gc.garbage:
+                raise RuntimeError("collection lost the permanent generation or produced garbage")
+            tree = None
+    finally:
+        try:
+            if must_unfreeze:
+                gc.unfreeze()
+        finally:
+            if was_enabled:
+                gc.enable()
+            else:
+                gc.disable()
+    return total_time
+
+
 def run_bench(loops, gc_only):
     # Create the set of records outside the timed section.  In a real
     # application, the data would likely come from a file, a database or
@@ -407,6 +480,8 @@ def add_metadata(runner):
 def add_cmdline_args(cmd, args):
     if args.gc_only:
         cmd.append("--gc-only")
+    if args.freeze:
+        cmd.append("--freeze")
 
 
 if __name__ == "__main__":
@@ -429,8 +504,19 @@ if __name__ == "__main__":
         default=False,
         help='Record time only for the GC collection.',
     )
+    parser.add_argument('--freeze', action='store_true', help='Collect a smaller tree after freezing the startup heap.')
     args = runner.parse_args()
+    if args.freeze and not args.gc_only:
+        parser.error("--freeze requires --gc-only")
     bench_name = "btree"
     if args.gc_only:
         bench_name += '_gc_only'
-    runner.bench_time_func(bench_name, run_bench, args.gc_only)
+    benchmark = run_bench
+    benchmark_args = (args.gc_only,)
+    if args.freeze:
+        bench_name += '_frozen'
+        runner.metadata["description"] = "Full collection of a B-tree created after freezing the startup heap"
+        runner.metadata["btree_num_nodes"] = FROZEN_NUM_NODES
+        benchmark = run_frozen_bench
+        benchmark_args = (args.worker,)
+    runner.bench_time_func(bench_name, benchmark, *benchmark_args)

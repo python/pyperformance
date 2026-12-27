@@ -1,0 +1,4 @@
+[tool.pyperformance]
+name = "btree_gc_only_frozen"
+python_implementations = ["cpython"]
+extra_opts = ["--gc-only", "--freeze"]
