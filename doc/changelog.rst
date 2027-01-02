@@ -27,6 +27,9 @@ Version 2.0.0 (unreleased)
   section.
 * Fix a division by zero in ``compare`` when both benchmarks have constant
   samples with different means.
+* Add the ``io`` benchmark group with the ``io_whole_file`` benchmark.
+  Benchmarks tagged ``io`` are opt-in: they are not part of the ``all`` and
+  ``default`` groups, use ``-b io`` to run them.
 
 Version 1.14.0 (2026-02-07)
 ---------------------------

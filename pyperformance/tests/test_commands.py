@@ -194,7 +194,8 @@ class FullStackTests(tests.Functional, unittest.TestCase):
     def test_run_and_show(self):
         filename = self.resolve_tmp("bench.json")
 
-        # -b all: check that *all* benchmark work
+        # -b all,io: check that *all* benchmark work, including the opt-in
+        # "io" group
         #
         # --debug-single-value: benchmark results don't matter, we only
         # check that running benchmarks don't fail.
@@ -202,7 +203,7 @@ class FullStackTests(tests.Functional, unittest.TestCase):
         self.run_pyperformance(
             "run",
             "-b",
-            "all",
+            "all,io",
             "--debug-single-value",
             "-o",
             filename,

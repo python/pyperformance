@@ -559,8 +559,10 @@ significant.
 Omitting the ``-b`` option will result in the default group of benchmarks being
 run Omitting ``-b`` is the same as specifying `-b default`.
 
-To run every benchmark pyperformance knows about, use ``-b all``. To see a full
-list of all available benchmarks, use `--help`.
+To run the full set of benchmarks, use ``-b all``. It gives a good indicator of
+how Python performs on a specific machine. Some benchmarks and groups look at
+specific features and are opt-in: name them alongside ``all``, for example
+``-b all,io``. To see a full list of all available benchmarks, use `--help`.
 
 Negative benchmarks specifications are also supported: `-b -2to3` will run every
 benchmark in the default group except for 2to3 (this is the same as

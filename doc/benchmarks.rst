@@ -15,9 +15,12 @@ to list groups and their benchmarks.
 
 Available benchmark groups:
 
-* ``all``: Group including all benchmarks
+* ``all``: Common set of benchmarks for comparing Python performance over time
+  and between machines
 * ``apps``: "High-level" applicative benchmarks (2to3, Chameleon, Tornado HTTP)
 * ``default``: Group of benchmarks run by default by the ``run`` command
+* ``io``: I/O benchmarks. Results depend on the operating system, filesystem and
+  storage device. Opt-in: run them with ``-b io``.
 * ``math``: Float and integers
 * ``regex``: Collection of regular expression benchmarks
 * ``serialize``: Benchmarks on ``pickle`` and ``json`` modules
@@ -320,6 +323,28 @@ rendered):
    :alt: html5lib values
 
 See the `html5lib project <https://html5lib.readthedocs.io/>`_.
+
+
+io
+--
+
+These benchmarks measure I/O code, including portions of the operating system,
+and are not expected to be stable from machine to machine. They can be highly
+sensitive to other processes interacting with the system I/O stack. The focus is
+evaluating different I/O implementation choices to determine what is most
+performant for a particular machine (Python, system libraries, filesystem,
+kernel, and hardware).
+
+Some of them focus on Python overheads specifically and tend to keep OS caches.
+Others validate mixtures of cached and uncached I/O, to match production system
+workloads and evaluate specific implementation details such as system call
+batching or pipelining.
+
+They only run when selected, for example with ``-b io``.
+
+* ``io_whole_file``: read and write a whole file in a single call, as bytes and
+  as text. The files are created in the current directory, so run it from the
+  filesystem you want to test.
 
 
 json_dumps, json_loads
