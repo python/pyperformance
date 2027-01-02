@@ -15,11 +15,12 @@ to list groups and their benchmarks.
 
 Available benchmark groups:
 
-* ``all``: Group including all benchmarks, except the ``io`` group
+* ``all``: Common set of benchmarks for comparing Python performance over time
+  and between machines
 * ``apps``: "High-level" applicative benchmarks (2to3, Chameleon, Tornado HTTP)
 * ``default``: Group of benchmarks run by default by the ``run`` command
-* ``io``: I/O benchmarks. Not part of ``all`` or ``default``: run them with
-  ``-b io``.
+* ``io``: I/O benchmarks. Results depend on the operating system, filesystem and
+  storage device. Opt-in: run them with ``-b io``.
 * ``math``: Float and integers
 * ``regex``: Collection of regular expression benchmarks
 * ``serialize``: Benchmarks on ``pickle`` and ``json`` modules
@@ -342,7 +343,8 @@ batching or pipelining.
 They only run when selected, for example with ``-b io``.
 
 * ``io_whole_file``: read and write a whole file in a single call, as bytes and
-  as text
+  as text. The files are created in the current directory, so run it from the
+  filesystem you want to test.
 
 
 json_dumps, json_loads

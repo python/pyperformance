@@ -98,16 +98,19 @@ def add_benchmarks(runner, tmp_path, size_name, size):
     )
 
 
+def add_cmdline_args(cmd, args):
+    cmd.extend(("--dir", args.dir))
+
+
 if __name__ == "__main__":
-    runner = pyperf.Runner()
-    runner.metadata["description"] = (
-        "Read and write a whole file in a single call"
-    )
+    runner = pyperf.Runner(add_cmdline_args=add_cmdline_args)
+    runner.metadata["description"] = __doc__.strip()
+    runner.argparser.add_argument(
+        "--dir", default=os.getcwd(),
+        help="Directory to create the test files in, to choose the filesystem "
+             "to test (default: current directory)")
+    args = runner.parse_args()
 
-    # glibc raises its mmap and trim thresholds when this is freed. Otherwise
-    # the 1 MiB buffers can go back to the kernel on every call.
-    bytes(8 * 1024 * 1024)
-
-    with tempfile.TemporaryDirectory() as tmp_dir:
+    with tempfile.TemporaryDirectory(dir=args.dir) as tmp_dir:
         for size_name, size in SIZES.items():
             add_benchmarks(runner, pathlib.Path(tmp_dir), size_name, size)
